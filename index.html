@@ -1657,23 +1657,30 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
 
     const withSeats = liveList.filter(p => (p.escanos || 0) > 0);
     const tot26 = withSeats.reduce((a, p) => a + p.escanos, 0);
-    const orderKey = (s) => {
-      const u = (s || "").toUpperCase();
-      if (u === "PP") return 1;
-      if (u.includes("VOX")) return 2;
-      if (u.includes("UPN")) return 3;
-      if (u.includes("CC")) return 4;
-      if (u.includes("PNV")) return 5;
-      if (u.includes("JXCAT") || u.includes("JUNTS")) return 6;
-      if (u === "PSOE") return 7;
-      if (u === "FA" || u.includes("COMPROMIS")) return 8;
-      if (u.includes("ERC")) return 9;
-      if (u.includes("BILDU")) return 10;
-      if (u.includes("ADELANTE")) return 11;
-      if (u.includes("BNG")) return 12;
-      return 13;
-    };
-    const ordered26 = [...withSeats].sort((a, b) => orderKey(a.siglas) - orderKey(b.siglas));
+
+    // Ordenar arco exterior 2026 según bloques del Pactómetro:
+    // Bloque 1 (izquierda) -> Sin bloque (centro) -> Bloque 2..N (derecha)
+    const placed = new Set();
+    const ordered26 = [];
+    const blk1 = customBlocks[0];
+    if (blk1) {
+      withSeats.filter(p => blk1.parties.includes(p.siglas))
+        .sort((a, b) => b.escanos - a.escanos)
+        .forEach(p => { ordered26.push(p); placed.add(p.siglas); });
+    }
+    const otherBlocks = customBlocks.slice(1);
+    const inOtherBlocks = new Set(otherBlocks.flatMap(b => b.parties));
+    // Sin bloque en el centro
+    withSeats.filter(p => !placed.has(p.siglas) && !inOtherBlocks.has(p.siglas))
+      .sort((a, b) => b.escanos - a.escanos)
+      .forEach(p => { ordered26.push(p); placed.add(p.siglas); });
+    // Resto de bloques hacia la derecha (en orden inverso interno para que el mayor quede en el extremo derecho)
+    otherBlocks.forEach(blk => {
+      withSeats.filter(p => !placed.has(p.siglas) && blk.parties.includes(p.siglas))
+        .sort((a, b) => a.escanos - b.escanos)
+        .forEach(p => { ordered26.push(p); placed.add(p.siglas); });
+    });
+
     if (tot26 > 0) {
       let a26 = Math.PI;
       ordered26.forEach(p => {
@@ -1744,6 +1751,7 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
         if (blk.parties.includes(sig)) blk.parties = blk.parties.filter(s => s !== sig);
         else blk.parties.push(sig);
         renderBlocks();
+        renderHemicycle(nationalPartiesLive);
       });
     });
     container.querySelectorAll("input[data-blk-name]").forEach(inp => {
@@ -1758,6 +1766,7 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
         const bid = parseInt(btn.dataset.blkDel, 10);
         customBlocks = customBlocks.filter(b => b.id !== bid);
         renderBlocks();
+        renderHemicycle(nationalPartiesLive);
       });
     });
   }
