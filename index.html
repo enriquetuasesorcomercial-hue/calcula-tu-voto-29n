@@ -227,6 +227,14 @@
     .maj-line {
       position: absolute; top: 0; bottom: 0; left: 50.2857%; width: 2px; background: #fbbf24; z-index: 2;
     }
+    .muni-bar-row {
+      display: grid; grid-template-columns: 155px 1fr 70px 75px; gap: 10px; align-items: center;
+      margin-bottom: 8px; font-size: 0.84rem;
+    }
+    .muni-track {
+      height: 16px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; overflow: hidden;
+    }
+    .muni-fill { height: 100%; transition: width 0.25s ease; }
   </style>
 </head>
 <body>
@@ -471,6 +479,29 @@
       <button id="btnAddBlock" style="border-color:var(--accent); color:var(--accent);">+ Añadir bloque</button>
     </div>
     <div id="blocksContainer"></div>
+  </div>
+
+  <div class="card" style="margin-top: 6px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+      <div>
+        <h2 style="margin:0;" id="muniSectionTitle">🏘️ Municipios en Vivo — Cádiz</h2>
+        <div id="muniStatus" style="font-size:0.82rem; color:var(--muted); margin-top:3px;">Cargando municipios desde RTVE...</div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <select id="muniSelect" style="background:var(--panel-2); color:var(--text); border:1px solid var(--accent); border-radius:8px; padding:6px 10px; font-weight:600; font-size:0.85rem;"></select>
+        <button id="btnRefreshMuni" style="border-color:#10b981; color:#10b981;">🔄 Actualizar Municipios</button>
+      </div>
+    </div>
+    <div class="nat-grid">
+      <div>
+        <h3 style="margin:0 0 8px 0; font-size:0.95rem; color:var(--text);">Más votada por municipio (Resumen provincial)</h3>
+        <div id="muniWinnersBox" style="background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:12px;"></div>
+      </div>
+      <div>
+        <h3 style="margin:0 0 8px 0; font-size:0.95rem; color:var(--text);" id="muniDetailTitle">Detalle del Municipio</h3>
+        <div id="muniDetailBox" style="background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:12px;"></div>
+      </div>
+    </div>
   </div>
 
   <div class="card" style="margin-top: 6px;">
@@ -1603,12 +1634,127 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
     recalculate();
   }
 
+  // === SECCIÓN MUNICIPIOS EN VIVO ===
+  const CCAA_SLUGS = {
+    1: "andalucia", 2: "aragon", 3: "principado-de-asturias", 4: "illes-balears",
+    5: "canarias", 6: "cantabria", 7: "castilla-la-mancha", 8: "castilla-y-leon",
+    9: "catalunya", 10: "extremadura", 11: "galicia", 12: "comunidad-de-madrid",
+    13: "comunidad-foral-de-navarra", 14: "pais-vasco", 15: "region-de-murcia",
+    16: "la-rioja", 17: "comunitat-valenciana", 18: "ciudad-de-ceuta", 19: "ciudad-de-melilla"
+  };
+  let currentMunis = [];
+
+  async function fetchProvinceMunicipalities(prov) {
+    if (!prov) return;
+    const titleEl = document.getElementById("muniSectionTitle");
+    const statusEl = document.getElementById("muniStatus");
+    if (titleEl) titleEl.textContent = `🏘️ Municipios en Vivo — ${prov.nombre}`;
+    const ccaaSlug = CCAA_SLUGS[prov.id_autonomia];
+    const provSlug = prov.nNormalizado;
+    if (!ccaaSlug || !provSlug) {
+      statusEl.textContent = "Ruta municipal no disponible para esta circunscripción.";
+      return;
+    }
+    statusEl.textContent = `Cargando municipios de ${prov.nombre} desde RTVE...`;
+    try {
+      const url = `https://resultados-elecciones.rtve.es/datos/congreso/2026/11/mapa/${ccaaSlug}/${provSlug}/2026-mapa-${ccaaSlug}-${provSlug}.json?t=${Date.now()}`;
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const json = await resp.json();
+      const zonas = (json.mapa && json.mapa.zonas) ? json.mapa.zonas : [];
+      currentMunis = zonas.filter(z => z.nombre && Array.isArray(z.partidos) && z.nombre !== prov.nombre)
+                          .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+
+      const sel = document.getElementById("muniSelect");
+      if (currentMunis.length === 0) {
+        sel.innerHTML = "<option>Sin municipios desglosados</option>";
+        document.getElementById("muniWinnersBox").innerHTML = "<span style='color:var(--muted);font-size:0.84rem;'>Circunscripción de municipio único o sin desglose.</span>";
+        document.getElementById("muniDetailBox").innerHTML = "";
+        statusEl.textContent = `${prov.nombre}: sin sub-municipios.`;
+        return;
+      }
+
+      const defaultIdx = currentMunis.findIndex(m => m.nombre.toLowerCase().includes("los barrios"));
+      const selIdx = defaultIdx >= 0 ? defaultIdx : 0;
+      sel.innerHTML = currentMunis.map((m, idx) => `<option value="${idx}" ${idx === selIdx ? "selected" : ""}>${m.nombre} (${fmtNum(m.escrutado || 0)}%)</option>`).join("");
+
+      // Contar partido ganador por municipio
+      const counts = {};
+      let conVotos = 0;
+      currentMunis.forEach(m => {
+        const sorted = [...m.partidos].sort((a, b) => (b.votos || 0) - (a.votos || 0));
+        if (sorted[0] && (sorted[0].votos || 0) > 0) {
+          conVotos++;
+          const sig = sorted[0].siglas_n || sorted[0].siglas;
+          counts[sig] = (counts[sig] || 0) + 1;
+        }
+      });
+
+      const winnersHtml = Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .map(([sig, cnt]) => {
+          const pct = conVotos > 0 ? (cnt / conVotos) * 100 : 0;
+          return `<div class="muni-bar-row">
+            <span style="font-weight:700;">${sig}</span>
+            <div class="muni-track"><div class="muni-fill" style="width:${pct.toFixed(1)}%; background:${getSiglaColor(sig)};"></div></div>
+            <span style="font-weight:700; text-align:right;">${cnt} mun.</span>
+            <span style="color:var(--muted); text-align:right;">${fmtNum(pct, 1)}%</span>
+          </div>`;
+        }).join("") || "<span style='color:var(--muted);font-size:0.84rem;'>Sin votos municipales aún.</span>";
+
+      document.getElementById("muniWinnersBox").innerHTML = winnersHtml;
+      statusEl.textContent = `${conVotos} de ${currentMunis.length} municipios con escrutinio · Actualizado ${new Date().toLocaleTimeString("es-ES")}`;
+      renderMunicipalityDetail(selIdx);
+    } catch (e) {
+      statusEl.textContent = "No se pudo cargar detalle municipal: " + e.message;
+    }
+  }
+
+  function renderMunicipalityDetail(idx) {
+    const m = currentMunis[idx];
+    const box = document.getElementById("muniDetailBox");
+    const title = document.getElementById("muniDetailTitle");
+    if (!m || !box) return;
+    title.textContent = `${m.nombre} — Escrutado: ${fmtNum(m.escrutado || 0)}% · Part.: ${fmtNum(m.participacion || 0)}%`;
+    const list = [...(m.partidos || [])].filter(p => (p.votos || 0) > 0 || (p.porcentaje || 0) >= 0.5)
+                                      .sort((a, b) => (b.votos || 0) - (a.votos || 0))
+                                      .slice(0, 8);
+    if (list.length === 0) {
+      box.innerHTML = "<span style='color:var(--muted);font-size:0.84rem;'>Aún sin votos escrutados en este municipio.</span>";
+      return;
+    }
+    const maxPct = Math.max(10, list[0].porcentaje || 10);
+    box.innerHTML = list.map(p => {
+      const sig = p.siglas_n || p.siglas;
+      const pct = p.porcentaje || 0;
+      const width = Math.min(100, (pct / maxPct) * 100);
+      return `<div class="muni-bar-row">
+        <span style="font-weight:700;">${sig}</span>
+        <div class="muni-track"><div class="muni-fill" style="width:${width.toFixed(1)}%; background:${getSiglaColor(sig)};"></div></div>
+        <span style="font-weight:700; text-align:right;">${fmtNum(pct, 1)}%</span>
+        <span style="color:var(--muted); text-align:right;">${fmtInt(p.votos || 0)}</span>
+      </div>`;
+    }).join("");
+  }
+
+  document.getElementById("muniSelect").addEventListener("change", e => {
+    renderMunicipalityDetail(parseInt(e.target.value, 10) || 0);
+  });
+
+  document.getElementById("btnRefreshMuni").addEventListener("click", () => {
+    const prov = rtveProvincesCache[state.provinceId];
+    if (prov) fetchProvinceMunicipalities(prov);
+  });
+
   document.getElementById("provinceSelect").addEventListener("change", async (e) => {
     const id = parseInt(e.target.value, 10);
     if (!rtveProvincesCache[id]) {
       try { await fetchRtveProvinces(); } catch (_) {}
     }
-    if (rtveProvincesCache[id]) applyProvinceData(rtveProvincesCache[id]);
+    if (rtveProvincesCache[id]) {
+      applyProvinceData(rtveProvincesCache[id]);
+      fetchProvinceMunicipalities(rtveProvincesCache[id]).catch(() => {});
+    }
   });
 
   document.getElementById("btnLoadRtve").addEventListener("click", async () => {
@@ -1841,8 +1987,10 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
     renderBlocks();
   });
 
-  // Precargar lista de las 52 provincias y resultados nacionales al abrir en segundo plano
-  fetchRtveProvinces().catch(() => {});
+  // Precargar lista de las 52 provincias, municipios de Cádiz y resultados nacionales al abrir
+  fetchRtveProvinces().then(map => {
+    if (map[state.provinceId]) fetchProvinceMunicipalities(map[state.provinceId]).catch(() => {});
+  }).catch(() => {});
   fetchNationalResults().catch(() => {});
 
   validVotesInput.addEventListener("input", () => {
