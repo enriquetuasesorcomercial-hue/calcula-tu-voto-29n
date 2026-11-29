@@ -404,6 +404,7 @@
         <button id="btnRefreshRadar" style="border-color:#10b981; color:#10b981;">🔄 Actualizar Radar (52 prov.)</button>
       </div>
     </div>
+    <div id="radarSwingSummary" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;"></div>
     <div style="overflow-x:auto; max-height: 460px; overflow-y: auto;">
       <table class="radar-table" id="radarTable"></table>
     </div>
@@ -1295,6 +1296,7 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
       const lastW = q[seats - 1];
       const nextL = q[seats];
       const faltan = Math.floor((lastW.val - nextL.val) * nextL.d) + 1;
+      const pctVotoFalta = tot > 0 ? (faltan / tot) * 100 : 0;
       rows.push({
         id: prov.id_provincia,
         nombre: prov.nombre,
@@ -1302,17 +1304,42 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
         seats,
         winner: lastW,
         runnerUp: nextL,
-        faltan
+        faltan,
+        pctVotoFalta
       });
     });
 
+    const swingEl = document.getElementById("radarSwingSummary");
     if (rows.length === 0) {
       statusEl.textContent = "Sin votos escrutados aún en RTVE";
+      if (swingEl) swingEl.innerHTML = "";
       table.innerHTML = "<tbody><tr><td style='padding:12px;color:var(--muted);'>Esperando datos de escrutinio de RTVE...</td></tr></tbody>";
       return;
     }
 
-    rows.sort((a, b) => a.faltan - b.faltan);
+    rows.sort((a, b) => a.pctVotoFalta - b.pctVotoFalta);
+    const under2 = rows.filter(r => r.pctVotoFalta < 2.0);
+    const swing = {};
+    under2.forEach(r => {
+      const w = r.winner.sigla;
+      const l = r.runnerUp.sigla;
+      if (!swing[w]) swing[w] = { gain: 0, lose: 0 };
+      if (!swing[l]) swing[l] = { gain: 0, lose: 0 };
+      swing[l].gain++;
+      swing[w].lose++;
+    });
+
+    if (swingEl) {
+      const chips = Object.entries(swing)
+        .sort((a, b) => (b[1].gain + b[1].lose) - (a[1].gain + a[1].lose))
+        .map(([sig, s]) => `<div style="background:var(--panel-2); border:1px solid var(--border); border-left:4px solid ${getSiglaColor(sig)}; border-radius:6px; padding:5px 10px; font-size:0.8rem;">
+          <strong>${sig}:</strong> <span style="color:#10b981;font-weight:700;">+${s.gain}</span> / <span style="color:#f87171;font-weight:700;">-${s.lose}</span>
+        </div>`).join("");
+      swingEl.innerHTML = `<div style="background:rgba(245,158,11,0.12); border:1px solid #f59e0b; border-radius:6px; padding:5px 10px; font-size:0.8rem; font-weight:700; color:#fbbf24;">
+        Cambian con &lt; 2% del voto: ${under2.length} provincias
+      </div>` + chips;
+    }
+
     const nowTxt = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     statusEl.textContent = `${rows.length} provincias con escrutinio · Actualizado ${nowTxt}`;
 
@@ -1323,17 +1350,20 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
       <th>Último Escaño</th>
       <th>Le Sigue</th>
       <th>Le Faltan</th>
+      <th>% Voto</th>
       <th>Detalle</th>
     </tr></thead><tbody>`;
 
     rows.forEach((r, idx) => {
+      const isHot = r.pctVotoFalta < 2.0;
       html += `<tr>
         <td style="color:var(--muted);">${idx + 1}</td>
         <td class="party-col">${r.nombre} <span style="color:var(--muted);font-weight:400;font-size:0.76rem;">(${r.seats} esc.)</span></td>
         <td>${fmtNum(r.escrutado)}%</td>
         <td><span class="radar-pill" style="background:${getSiglaColor(r.winner.sigla)};">${r.winner.sigla} (÷${r.winner.d})</span></td>
         <td><span class="radar-pill" style="background:${getSiglaColor(r.runnerUp.sigla)};">${r.runnerUp.sigla} (÷${r.runnerUp.d})</span></td>
-        <td style="font-weight:700; font-size:0.95rem; color:${r.faltan <= 1000 ? '#f59e0b' : 'var(--text)'};">${fmtInt(r.faltan)}</td>
+        <td style="font-weight:700; font-size:0.95rem; color:${isHot ? '#f59e0b' : 'var(--text)'};">${fmtInt(r.faltan)}</td>
+        <td style="font-weight:700; color:${isHot ? '#f59e0b' : 'var(--muted)'};">${fmtNum(r.pctVotoFalta)}%</td>
         <td><button data-radar-prov="${r.id}" style="padding:4px 9px; font-size:0.78rem;">Ver</button></td>
       </tr>`;
     });
