@@ -505,6 +505,22 @@
   </div>
 
   <div class="card" style="margin-top: 6px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+      <div>
+        <h2 style="margin:0;">📈 Dónde Más Sube y Baja cada Partido vs 2023 (52 Provincias en Vivo)</h2>
+        <div style="font-size:0.82rem; color:var(--muted); margin-top:3px;">
+          Comparativa directa del <code>%</code> en vivo de RTVE frente a los datos oficiales de Infoelectoral 2023 en cada circunscripción.
+        </div>
+      </div>
+      <div id="deltaPartyButtons" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+    </div>
+    <div class="nat-grid">
+      <div id="deltaPartySummary" style="background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:16px;"></div>
+      <div id="deltaPartyLists" style="background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:14px;"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top: 6px;">
     <h2>5. Anatomía del Algoritmo: Cómo se plantea y se construye paso a paso</h2>
     <p style="font-size:0.88rem; color:var(--muted); margin-top:0;">
       Un algoritmo matemático no «adivina» el futuro: traduce un problema real a <strong>datos medibles</strong>, aplica <strong>reglas y fórmulas exactas</strong>, y devuelve un resultado reproducible. Así se construye este modelo desde cero:
@@ -1973,6 +1989,101 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
 
     renderHemicycle(partidos);
     renderBlocks();
+    renderDeltaByProvince();
+  }
+
+  // === SECCIÓN: DÓNDE MÁS SUBE / BAJA CADA PARTIDO VS 2023 ===
+  const DELTA_PARTIES = [
+    { key: "PP", label: "PP", rtveMatch: s => s === "PP", histMatch: s => s === "PP", nat23Pct: 33.06 },
+    { key: "PSOE", label: "PSOE", rtveMatch: s => s === "PSOE" || s === "PSC", histMatch: s => s === "PSOE", nat23Pct: 31.68 },
+    { key: "VOX", label: "VOX", rtveMatch: s => s === "VOX", histMatch: s => s === "VOX", nat23Pct: 12.38 },
+    { key: "FA", label: "Frente Amplio (vs Sumar)", rtveMatch: s => s === "FA" || s.includes("AMPLIO"), histMatch: s => s === "SUMAR", nat23Pct: 12.33 },
+    { key: "ERC", label: "ERC", rtveMatch: s => s === "ERC", histMatch: s => s === "ERC", nat23Pct: 1.89 },
+    { key: "JXCAT", label: "Junts", rtveMatch: s => s.includes("JXCAT") || s.includes("JUNTS"), histMatch: s => s.includes("JUNTS") || s.includes("JXCAT"), nat23Pct: 1.60 },
+    { key: "BILDU", label: "EH Bildu", rtveMatch: s => s.includes("BILDU"), histMatch: s => s.includes("BILDU"), nat23Pct: 1.36 },
+    { key: "PNV", label: "EAJ-PNV", rtveMatch: s => s.includes("PNV"), histMatch: s => s.includes("PNV"), nat23Pct: 1.12 },
+    { key: "BNG", label: "BNG", rtveMatch: s => s === "BNG", histMatch: s => s.includes("B.N.G"), nat23Pct: 0.62 }
+  ];
+  let selectedDeltaKey = "PP";
+
+  function renderDeltaByProvince() {
+    const btnsEl = document.getElementById("deltaPartyButtons");
+    const sumEl = document.getElementById("deltaPartySummary");
+    const listEl = document.getElementById("deltaPartyLists");
+    if (!btnsEl || !sumEl || !listEl) return;
+
+    btnsEl.innerHTML = DELTA_PARTIES.map(dp => `
+      <button data-delta-key="${dp.key}" class="${dp.key === selectedDeltaKey ? 'active' : ''}" style="padding:5px 10px; font-size:0.8rem;">${dp.label}</button>
+    `).join("");
+
+    btnsEl.querySelectorAll("button[data-delta-key]").forEach(b => {
+      b.addEventListener("click", () => {
+        selectedDeltaKey = b.dataset.deltaKey;
+        renderDeltaByProvince();
+      });
+    });
+
+    const cfg = DELTA_PARTIES.find(d => d.key === selectedDeltaKey) || DELTA_PARTIES[0];
+    const liveNat = nationalPartiesLive.find(p => cfg.rtveMatch((p.siglas || "").toUpperCase()));
+    const esc26 = liveNat ? (liveNat.escanos || 0) : 0;
+    const pct26 = liveNat ? (liveNat.porcentaje || 0) : 0;
+    const esc23 = HIST_2023_BY_SIGLA[cfg.key] || 0;
+    const diffEsc = esc26 - esc23;
+    const diffPts = pct26 - cfg.nat23Pct;
+    const col = getSiglaColor(cfg.key);
+
+    sumEl.style.borderLeft = `6px solid ${col}`;
+    sumEl.innerHTML = `
+      <div style="font-size:0.82rem; color:var(--muted); text-transform:uppercase;">Resultado Nacional en Vivo</div>
+      <div style="font-size:1.5rem; font-weight:800; margin:4px 0; color:${col};">${cfg.label}</div>
+      <div style="font-size:2.6rem; font-weight:800; line-height:1.1;">${esc26} <span style="font-size:1rem; color:var(--muted);">escaños (${diffEsc >= 0 ? '+' : ''}${diffEsc} vs 2023)</span></div>
+      <div style="margin-top:10px; font-size:0.95rem;">
+        <strong>${fmtNum(pct26, 2)}%</strong> de voto en España ·
+        <strong style="color:${diffPts >= 0 ? '#10b981' : '#f87171'};">${diffPts >= 0 ? '+' : ''}${fmtNum(diffPts, 2)} puntos</strong> vs 2023 (${fmtNum(cfg.nat23Pct, 2)}%)
+      </div>
+    `;
+
+    const diffs = [];
+    Object.values(rtveProvincesCache).forEach(prov => {
+      const pid = String(prov.id_provincia);
+      const h23 = HIST_2023_PROVINCIAS[pid];
+      if (!h23) return;
+      const tot26 = (prov.partidos || []).reduce((a, p) => a + (p.votos || 0), 0);
+      if (tot26 <= 0) return;
+
+      const p26Obj = (prov.partidos || []).find(p => cfg.rtveMatch((p.siglas || "").toUpperCase()) || cfg.rtveMatch((p.siglas_n || "").toUpperCase()));
+      const p23Obj = (h23.partidos || []).find(p => cfg.histMatch((p.sigla || "").toUpperCase()));
+      const p26Pct = p26Obj ? ((p26Obj.votos || 0) / tot26) * 100 : 0;
+      const p23Pct = p23Obj ? ((p23Obj.votos || 0) / (h23.validos2023 || 1)) * 100 : 0;
+      if (p26Pct === 0 && p23Pct === 0) return;
+      diffs.push({ nombre: prov.nombre, diff: p26Pct - p23Pct, p26: p26Pct, p23: p23Pct });
+    });
+
+    if (diffs.length === 0) {
+      listEl.innerHTML = "<span style='color:var(--muted);font-size:0.84rem;'>Esperando datos provinciales de RTVE...</span>";
+      return;
+    }
+
+    const topUp = [...diffs].filter(d => d.diff > 0).sort((a, b) => b.diff - a.diff).slice(0, 5);
+    const topDown = [...diffs].filter(d => d.diff < 0).sort((a, b) => a.diff - b.diff).slice(0, 5);
+    const maxAbs = Math.max(1, ...topUp.map(x => x.diff), ...topDown.map(x => Math.abs(x.diff)));
+
+    const renderBarList = (items, isUp) => items.map(x => {
+      const w = Math.min(100, (Math.abs(x.diff) / maxAbs) * 100);
+      const barCol = isUp ? col : "#64748b";
+      return `<div class="muni-bar-row" style="grid-template-columns: 145px 1fr 70px; margin-bottom:6px;">
+        <span style="font-weight:700;">${x.nombre}</span>
+        <div class="muni-track"><div class="muni-fill" style="width:${w.toFixed(1)}%; background:${barCol};"></div></div>
+        <span style="font-weight:700; text-align:right; color:${isUp ? '#10b981' : '#f87171'};">${x.diff >= 0 ? '+' : ''}${fmtNum(x.diff, 1)}</span>
+      </div>`;
+    }).join("") || "<div style='font-size:0.8rem;color:var(--muted);margin-bottom:8px;'>Sin variaciones en este sentido.</div>";
+
+    listEl.innerHTML = `
+      <div style="font-size:0.78rem; color:var(--muted); font-weight:700; text-transform:uppercase; margin-bottom:6px;">Dónde más sube respecto a 2023 (pts)</div>
+      ${renderBarList(topUp, true)}
+      <div style="font-size:0.78rem; color:var(--muted); font-weight:700; text-transform:uppercase; margin:12px 0 6px 0;">Dónde más baja respecto a 2023 (pts)</div>
+      ${renderBarList(topDown, false)}
+    `;
   }
 
   document.getElementById("btnRefreshNat").addEventListener("click", () => {
