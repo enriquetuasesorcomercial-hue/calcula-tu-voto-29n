@@ -200,6 +200,11 @@
     input:disabled, button:disabled {
       opacity: 0.55; cursor: not-allowed !important; transform: none !important;
     }
+    .radar-pill {
+      display: inline-block; padding: 4px 10px; border-radius: 6px; font-weight: 700;
+      color: #fff; min-width: 90px; text-align: center; font-size: 0.82rem;
+    }
+    .radar-table td, .radar-table th { padding: 7px 10px; }
   </style>
 </head>
 <body>
@@ -383,6 +388,24 @@
           <table id="roundsTable"></table>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top: 6px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+      <div>
+        <h2 style="margin:0;">📡 Radar Nacional: Últimos Escaños en Juego (52 Provincias en Vivo)</h2>
+        <div style="font-size:0.82rem; color:var(--muted); margin-top:3px;">
+          Ordenado de más reñido a más holgado según los votos que le faltan al siguiente partido (<code>(Cociente_último − Cociente_siguiente) × Divisor_siguiente</code>).
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span id="radarStatus" style="font-size:0.8rem; color:var(--muted);">Cargando RTVE...</span>
+        <button id="btnRefreshRadar" style="border-color:#10b981; color:#10b981;">🔄 Actualizar Radar (52 prov.)</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto; max-height: 460px; overflow-y: auto;">
+      <table class="radar-table" id="radarTable"></table>
     </div>
   </div>
 
@@ -1223,8 +1246,116 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
       const current = state.provinceId || 11;
       sel.innerHTML = list.map(p => `<option value="${p.id_provincia}" ${p.id_provincia == current ? "selected" : ""}>${p.nombre} (${p.escanos_total} esc.)</option>`).join("");
     }
+    renderNationalRadar(map);
     return map;
   }
+
+  function getSiglaColor(sigla) {
+    const s = (sigla || "").toUpperCase();
+    if (s.includes("PP") && !s.includes("UPN")) return "#0055a4";
+    if (s.includes("PSOE") || s.includes("PSC")) return "#e30613";
+    if (s.includes("VOX")) return "#63be21";
+    if (s.includes("ERC")) return "#d97706";
+    if (s.includes("JUNTS") || s.includes("JXCAT")) return "#00c3b2";
+    if (s.includes("BILDU")) return "#84cc16";
+    if (s.includes("PNV")) return "#15803d";
+    if (s.includes("BNG")) return "#0284c7";
+    if (s.includes("ADELANTE") || s === "AA") return "#00a86b";
+    if (s.includes("FA") || s.includes("AMPLIO") || s.includes("SUMAR") || s.includes("COMPROM")) return "#e6007e";
+    if (s.includes("UPN")) return "#0369a1";
+    if (s.includes("CC")) return "#ca8a04";
+    if (s.includes("SALF")) return "#475569";
+    return "#64748b";
+  }
+
+  function renderNationalRadar(map) {
+    const table = document.getElementById("radarTable");
+    const statusEl = document.getElementById("radarStatus");
+    const rows = [];
+
+    Object.values(map).forEach(prov => {
+      const seats = prov.escanos_total || 0;
+      const partidos = prov.partidos || [];
+      const tot = partidos.reduce((a, p) => a + (p.votos || 0), 0);
+      if (seats <= 0 || tot <= 0) return;
+
+      const q = [];
+      partidos.forEach(p => {
+        const v = p.votos || 0;
+        const pct = (v / tot) * 100;
+        if (pct >= 3.0) {
+          for (let d = 1; d <= seats; d++) {
+            q.push({ val: v / d, sigla: p.siglas_n || p.siglas, d });
+          }
+        }
+      });
+      q.sort((a, b) => b.val - a.val);
+      if (q.length <= seats) return;
+
+      const lastW = q[seats - 1];
+      const nextL = q[seats];
+      const faltan = Math.floor((lastW.val - nextL.val) * nextL.d) + 1;
+      rows.push({
+        id: prov.id_provincia,
+        nombre: prov.nombre,
+        escrutado: prov.escrutado || 0,
+        seats,
+        winner: lastW,
+        runnerUp: nextL,
+        faltan
+      });
+    });
+
+    if (rows.length === 0) {
+      statusEl.textContent = "Sin votos escrutados aún en RTVE";
+      table.innerHTML = "<tbody><tr><td style='padding:12px;color:var(--muted);'>Esperando datos de escrutinio de RTVE...</td></tr></tbody>";
+      return;
+    }
+
+    rows.sort((a, b) => a.faltan - b.faltan);
+    const nowTxt = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    statusEl.textContent = `${rows.length} provincias con escrutinio · Actualizado ${nowTxt}`;
+
+    let html = `<thead><tr>
+      <th>#</th>
+      <th style="text-align:left;">Provincia</th>
+      <th>Escrutado</th>
+      <th>Último Escaño</th>
+      <th>Le Sigue</th>
+      <th>Le Faltan</th>
+      <th>Detalle</th>
+    </tr></thead><tbody>`;
+
+    rows.forEach((r, idx) => {
+      html += `<tr>
+        <td style="color:var(--muted);">${idx + 1}</td>
+        <td class="party-col">${r.nombre} <span style="color:var(--muted);font-weight:400;font-size:0.76rem;">(${r.seats} esc.)</span></td>
+        <td>${fmtNum(r.escrutado)}%</td>
+        <td><span class="radar-pill" style="background:${getSiglaColor(r.winner.sigla)};">${r.winner.sigla} (÷${r.winner.d})</span></td>
+        <td><span class="radar-pill" style="background:${getSiglaColor(r.runnerUp.sigla)};">${r.runnerUp.sigla} (÷${r.runnerUp.d})</span></td>
+        <td style="font-weight:700; font-size:0.95rem; color:${r.faltan <= 1000 ? '#f59e0b' : 'var(--text)'};">${fmtInt(r.faltan)}</td>
+        <td><button data-radar-prov="${r.id}" style="padding:4px 9px; font-size:0.78rem;">Ver</button></td>
+      </tr>`;
+    });
+    html += `</tbody>`;
+    table.innerHTML = html;
+
+    table.querySelectorAll("button[data-radar-prov]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const pid = parseInt(btn.dataset.radarProv, 10);
+        document.getElementById("provinceSelect").value = String(pid);
+        if (rtveProvincesCache[pid]) applyProvinceData(rtveProvincesCache[pid]);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+  }
+
+  document.getElementById("btnRefreshRadar").addEventListener("click", () => {
+    document.getElementById("radarStatus").textContent = "Actualizando desde RTVE...";
+    fetchRtveProvinces().catch(e => {
+      document.getElementById("radarStatus").textContent = "Error: " + e.message;
+    });
+  });
 
   function updateBaseStripForProvince(provName, censo, partPctUsed, voters, validVotes, seats, isCadiz, isRealData = false) {
     document.getElementById("baseStripTitle").textContent = `Referencia de Partida — Datos Base del Modelo (${provName} 29-N)`;
