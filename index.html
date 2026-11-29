@@ -494,8 +494,8 @@
     </div>
     <div class="nat-grid">
       <div>
-        <h3 style="margin:0 0 8px 0; font-size:0.95rem; color:var(--text);">Más votada por municipio (Resumen provincial)</h3>
-        <div id="muniWinnersBox" style="background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:12px;"></div>
+        <h3 style="margin:0 0 8px 0; font-size:0.95rem; color:var(--text);">Más votada por municipio (Todos los partidos)</h3>
+        <div id="muniWinnersBox" style="background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:12px; max-height:360px; overflow-y:auto;"></div>
       </div>
       <div>
         <h3 style="margin:0 0 8px 0; font-size:0.95rem; color:var(--text);" id="muniDetailTitle">Detalle del Municipio (Todos los partidos)</h3>
@@ -1716,11 +1716,19 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
       const selIdx = defaultIdx >= 0 ? defaultIdx : 0;
       sel.innerHTML = currentMunis.map((m, idx) => `<option value="${idx}" ${idx === selIdx ? "selected" : ""}>${m.nombre} (${fmtNum(m.escrutado || 0)}%)</option>`).join("");
 
-      // Contar partido ganador por municipio
+      // Contar partido ganador por municipio e incluir todos los partidos con votos
       const counts = {};
+      const totalVotes = {};
       let conVotos = 0;
       currentMunis.forEach(m => {
-        const sorted = [...m.partidos].sort((a, b) => (b.votos || 0) - (a.votos || 0));
+        (m.partidos || []).forEach(p => {
+          if ((p.votos || 0) > 0) {
+            const s = p.siglas_n || p.siglas;
+            if (!(s in counts)) counts[s] = 0;
+            totalVotes[s] = (totalVotes[s] || 0) + (p.votos || 0);
+          }
+        });
+        const sorted = [...(m.partidos || [])].sort((a, b) => (b.votos || 0) - (a.votos || 0));
         if (sorted[0] && (sorted[0].votos || 0) > 0) {
           conVotos++;
           const sig = sorted[0].siglas_n || sorted[0].siglas;
@@ -1729,7 +1737,7 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
       });
 
       const winnersHtml = Object.entries(counts)
-        .sort((a, b) => b[1] - a[1])
+        .sort((a, b) => b[1] - a[1] || (totalVotes[b[0]] || 0) - (totalVotes[a[0]] || 0))
         .map(([sig, cnt]) => {
           const pct = conVotos > 0 ? (cnt / conVotos) * 100 : 0;
           return `<div class="muni-bar-row">
