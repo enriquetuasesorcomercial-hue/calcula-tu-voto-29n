@@ -1233,7 +1233,14 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
         loadHist2023IntoProvince(prov.id_provincia, true);
         bar.innerHTML = `<strong>${prov.nombre} (${state.seats} esc.) — Base oficial 2023 cargada:</strong> Escrutado 2026 al <strong>0%</strong>. Se ha aplicado su participación oficial de 2023 (<strong>${fmtNum(partPctCfg)}%</strong>) y sus partidos reales de 2023 sobre el censo 2026.`;
       } else {
-        bar.innerHTML = `<strong>RTVE conectado (${prov.nombre} · ${state.seats} escaños):</strong> Escrutado al <strong>0%</strong> (colegios abiertos hasta las 20:00 h). Se mantiene tu simulación actual.`;
+        const presetKey = ["H1","H2","H3","H4","H5","H6","2023"].includes(state.currentPreset) ? state.currentPreset : "H1";
+        const p = PRESETS[presetKey] || PRESETS.H1;
+        PARTIES = [...BASE_PARTIES];
+        state.mode = p.mode;
+        state.values = { ...p.values };
+        document.getElementById("btnModePct").classList.toggle("active", state.mode === "pct");
+        document.getElementById("btnModeVotes").classList.toggle("active", state.mode === "votes");
+        bar.innerHTML = `<strong>RTVE conectado (${prov.nombre} · ${state.seats} escaños):</strong> Escrutado al <strong>0%</strong> (colegios abiertos hasta las 20:00 h). Restaurada la simulación de Cádiz (${presetKey}).`;
       }
       renderInputs();
       recalculate();
