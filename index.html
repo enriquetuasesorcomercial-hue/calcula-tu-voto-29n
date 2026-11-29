@@ -615,6 +615,21 @@
     const p = PRESETS[presetKey] || PRESETS.H1;
     setOfficialLock(false);
     const keepProvId = state.provinceId || 11;
+    if (presetKey === "LIVE") {
+      state.currentPreset = "LIVE";
+      state.mode = "votes";
+      state.system = "dhondt";
+      document.querySelectorAll("#presetButtons button").forEach(b => b.classList.toggle("active", b.dataset.preset === "LIVE"));
+      document.getElementById("btnModePct").classList.remove("active");
+      document.getElementById("btnModeVotes").classList.add("active");
+      document.getElementById("btnSysDhondt").classList.add("active");
+      document.getElementById("btnSysSainte").classList.remove("active");
+      document.getElementById("h6Panel").classList.remove("visible");
+      PARTIES.forEach(pt => state.values[pt.id] = 0);
+      renderInputs();
+      recalculate();
+      return;
+    }
     if (keepProvId !== 11 && HIST_2023_PROVINCIAS[String(keepProvId)] && (presetKey === "2023" || presetKey === "H6")) {
       state.currentPreset = presetKey;
       state.mode = presetKey === "H6" ? "pct" : "votes";
