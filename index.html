@@ -498,8 +498,28 @@
         <div id="muniWinnersBox" style="background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:12px;"></div>
       </div>
       <div>
-        <h3 style="margin:0 0 8px 0; font-size:0.95rem; color:var(--text);" id="muniDetailTitle">Detalle del Municipio</h3>
-        <div id="muniDetailBox" style="background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:12px;"></div>
+        <h3 style="margin:0 0 8px 0; font-size:0.95rem; color:var(--text);" id="muniDetailTitle">Detalle del Municipio (Todos los partidos)</h3>
+        <div id="muniDetailBox" style="background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:12px; max-height:360px; overflow-y:auto;"></div>
+      </div>
+    </div>
+    <div style="margin-top:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <h3 style="margin:0; font-size:0.95rem; color:var(--text);">Listado completo de municipios (<span id="muniAllCount">0</span>)</h3>
+        <input id="muniSearchInput" type="text" placeholder="Buscar municipio..." style="background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:5px 10px; font-size:0.84rem; min-width:210px;" />
+      </div>
+      <div class="table-wrap" style="max-height:340px; overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Municipio</th>
+              <th style="text-align:right;">Escrutado</th>
+              <th style="text-align:right;">Part.</th>
+              <th>Ganador</th>
+              <th>Todos los partidos con votos</th>
+            </tr>
+          </thead>
+          <tbody id="muniAllTableBody"></tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -1687,6 +1707,7 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
         sel.innerHTML = "<option>Sin municipios desglosados</option>";
         document.getElementById("muniWinnersBox").innerHTML = "<span style='color:var(--muted);font-size:0.84rem;'>Circunscripción de municipio único o sin desglose.</span>";
         document.getElementById("muniDetailBox").innerHTML = "";
+        renderAllMunisTable("");
         statusEl.textContent = `${prov.nombre}: sin sub-municipios.`;
         return;
       }
@@ -1722,6 +1743,7 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
       document.getElementById("muniWinnersBox").innerHTML = winnersHtml;
       statusEl.textContent = `${conVotos} de ${currentMunis.length} municipios con escrutinio · Actualizado ${new Date().toLocaleTimeString("es-ES")}`;
       renderMunicipalityDetail(selIdx);
+      renderAllMunisTable(document.getElementById("muniSearchInput")?.value || "");
     } catch (e) {
       statusEl.textContent = "No se pudo cargar detalle municipal: " + e.message;
     }
@@ -1733,9 +1755,8 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
     const title = document.getElementById("muniDetailTitle");
     if (!m || !box) return;
     title.textContent = `${m.nombre} — Escrutado: ${fmtNum(m.escrutado || 0)}% · Part.: ${fmtNum(m.participacion || 0)}%`;
-    const list = [...(m.partidos || [])].filter(p => (p.votos || 0) > 0 || (p.porcentaje || 0) >= 0.5)
-                                      .sort((a, b) => (b.votos || 0) - (a.votos || 0))
-                                      .slice(0, 8);
+    const list = [...(m.partidos || [])].filter(p => (p.votos || 0) > 0)
+                                      .sort((a, b) => (b.votos || 0) - (a.votos || 0));
     if (list.length === 0) {
       box.innerHTML = "<span style='color:var(--muted);font-size:0.84rem;'>Aún sin votos escrutados en este municipio.</span>";
       return;
@@ -1748,14 +1769,54 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
       return `<div class="muni-bar-row">
         <span style="font-weight:700;">${sig}</span>
         <div class="muni-track"><div class="muni-fill" style="width:${width.toFixed(1)}%; background:${getSiglaColor(sig)};"></div></div>
-        <span style="font-weight:700; text-align:right;">${fmtNum(pct, 1)}%</span>
+        <span style="font-weight:700; text-align:right;">${fmtNum(pct, 2)}%</span>
         <span style="color:var(--muted); text-align:right;">${fmtInt(p.votos || 0)}</span>
       </div>`;
     }).join("");
   }
 
+  function renderAllMunisTable(filterText = "") {
+    const tbody = document.getElementById("muniAllTableBody");
+    const countEl = document.getElementById("muniAllCount");
+    if (!tbody) return;
+    const q = filterText.trim().toLowerCase();
+    const indexed = currentMunis.map((m, idx) => ({ m, idx }))
+      .filter(({ m }) => !q || (m.nombre || "").toLowerCase().includes(q));
+    if (countEl) countEl.textContent = `${indexed.length}`;
+    if (indexed.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted); padding:14px;">Sin municipios que coincidan con el filtro.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = indexed.map(({ m, idx }) => {
+      const sorted = [...(m.partidos || [])].filter(p => (p.votos || 0) > 0).sort((a, b) => (b.votos || 0) - (a.votos || 0));
+      const win = sorted[0];
+      const winSig = win ? (win.siglas_n || win.siglas) : "—";
+      const partiesStr = sorted.map(p => `<span style="white-space:nowrap;"><strong>${p.siglas_n || p.siglas}</strong> ${fmtNum(p.porcentaje || 0, 1)}% (${fmtInt(p.votos || 0)})</span>`).join(" · ") || "<span style='color:var(--muted);'>Sin votos aún</span>";
+      return `<tr>
+        <td><button type="button" class="muni-row-pick" data-muni-idx="${idx}" style="background:none; border:none; padding:0; color:var(--accent); font-weight:700; cursor:pointer; text-align:left;">${m.nombre}</button></td>
+        <td style="text-align:right;">${fmtNum(m.escrutado || 0)}%</td>
+        <td style="text-align:right;">${fmtNum(m.participacion || 0)}%</td>
+        <td><span style="display:inline-block; padding:2px 7px; border-radius:999px; font-size:0.75rem; font-weight:700; color:#fff; background:${win ? getSiglaColor(winSig) : '#64748b'};">${winSig}</span></td>
+        <td style="font-size:0.78rem; line-height:1.45;">${partiesStr}</td>
+      </tr>`;
+    }).join("");
+    tbody.querySelectorAll(".muni-row-pick").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const i = parseInt(btn.getAttribute("data-muni-idx"), 10) || 0;
+        const sel = document.getElementById("muniSelect");
+        if (sel) sel.value = String(i);
+        renderMunicipalityDetail(i);
+        document.getElementById("muniDetailTitle")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    });
+  }
+
   document.getElementById("muniSelect").addEventListener("change", e => {
     renderMunicipalityDetail(parseInt(e.target.value, 10) || 0);
+  });
+
+  document.getElementById("muniSearchInput")?.addEventListener("input", e => {
+    renderAllMunisTable(e.target.value || "");
   });
 
   document.getElementById("btnRefreshMuni").addEventListener("click", () => {
