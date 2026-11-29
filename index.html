@@ -783,7 +783,7 @@
   function renderInputs() {
     inputsContainer.innerHTML = "";
     const isPct = state.mode === "pct";
-    const maxSlider = isPct ? 45 : Math.max(300000, state.totalValid * 0.45);
+    const maxSlider = isPct ? 100 : Math.max(300000, state.totalValid);
     const stepSlider = isPct ? 0.1 : 500;
 
     PARTIES.forEach(p => {
