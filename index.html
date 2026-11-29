@@ -1606,8 +1606,211 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
     }
   });
 
-  // Precargar lista de las 52 provincias al abrir en segundo plano
+  // === SECCIÓN NACIONAL (LISTA + HEMICICLO DOBLE 2023/2026 + BLOQUES) ===
+  const HIST_2023_CONGRESO = [
+    { sigla: "PP", esc: 137, color: "#0055a4" },
+    { sigla: "VOX", esc: 33, color: "#63be21" },
+    { sigla: "U.P.N.", esc: 1, color: "#0369a1" },
+    { sigla: "CCa", esc: 1, color: "#ca8a04" },
+    { sigla: "EAJ-PNV", esc: 5, color: "#15803d" },
+    { sigla: "JxCAT", esc: 7, color: "#00c3b2" },
+    { sigla: "PSOE", esc: 121, color: "#e30613" },
+    { sigla: "SUMAR", esc: 31, color: "#e6007e" },
+    { sigla: "ERC", esc: 7, color: "#d97706" },
+    { sigla: "EH BILDU", esc: 6, color: "#84cc16" },
+    { sigla: "BNG", esc: 1, color: "#0284c7" }
+  ];
+  const HIST_2023_BY_SIGLA = {
+    "PP": 137, "PSOE": 121, "VOX": 33, "FA": 31, "SUMAR": 31,
+    "ERC": 7, "JXCAT": 7, "EH BILDU": 6, "EAJ-PNV": 5, "BNG": 1, "CCA": 1, "UPN-PP": 1
+  };
+  let nationalPartiesLive = [];
+  let customBlocks = [
+    { id: 1, name: "Bloque Derecha (ej. PP + VOX + UPN)", parties: ["PP", "VOX", "UPN-PP"] },
+    { id: 2, name: "Bloque Izquierda / Investidura", parties: ["PSOE", "FA", "ERC", "EH BILDU", "EAJ-PNV", "COMPROMIS-EUPV-PODEM-ERPV", "BNG", "ADELANTE ANDALUCÍA"] }
+  ];
+  let nextBlockId = 3;
+
+  function arcWedgePath(cx, cy, rIn, rOut, aStart, aEnd) {
+    const x1 = cx + rOut * Math.cos(aStart), y1 = cy - rOut * Math.sin(aStart);
+    const x2 = cx + rOut * Math.cos(aEnd),   y2 = cy - rOut * Math.sin(aEnd);
+    const x3 = cx + rIn  * Math.cos(aEnd),   y3 = cy - rIn  * Math.sin(aEnd);
+    const x4 = cx + rIn  * Math.cos(aStart), y4 = cy - rIn  * Math.sin(aStart);
+    const large = Math.abs(aStart - aEnd) > Math.PI ? 1 : 0;
+    return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${rOut} ${rOut} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} L ${x3.toFixed(2)} ${y3.toFixed(2)} A ${rIn} ${rIn} 0 ${large} 0 ${x4.toFixed(2)} ${y4.toFixed(2)} Z`;
+  }
+
+  function renderHemicycle(liveList) {
+    const svg = document.getElementById("hemicycleSvg");
+    if (!svg) return;
+    const cx = 260, cy = 260;
+    let paths = "";
+
+    const tot23 = HIST_2023_CONGRESO.reduce((a, b) => a + b.esc, 0) || 350;
+    let ang = Math.PI;
+    HIST_2023_CONGRESO.forEach(item => {
+      const span = (item.esc / tot23) * Math.PI;
+      const next = ang - span;
+      paths += `<path d="${arcWedgePath(cx, cy, 92, 145, ang, next)}" fill="${item.color}" stroke="#0f172a" stroke-width="1"><title>2023 · ${item.sigla}: ${item.esc} esc.</title></path>`;
+      ang = next;
+    });
+
+    const withSeats = liveList.filter(p => (p.escanos || 0) > 0);
+    const tot26 = withSeats.reduce((a, p) => a + p.escanos, 0);
+    const orderKey = (s) => {
+      const u = (s || "").toUpperCase();
+      if (u === "PP") return 1;
+      if (u.includes("VOX")) return 2;
+      if (u.includes("UPN")) return 3;
+      if (u.includes("CC")) return 4;
+      if (u.includes("PNV")) return 5;
+      if (u.includes("JXCAT") || u.includes("JUNTS")) return 6;
+      if (u === "PSOE") return 7;
+      if (u === "FA" || u.includes("COMPROMIS")) return 8;
+      if (u.includes("ERC")) return 9;
+      if (u.includes("BILDU")) return 10;
+      if (u.includes("ADELANTE")) return 11;
+      if (u.includes("BNG")) return 12;
+      return 13;
+    };
+    const ordered26 = [...withSeats].sort((a, b) => orderKey(a.siglas) - orderKey(b.siglas));
+    if (tot26 > 0) {
+      let a26 = Math.PI;
+      ordered26.forEach(p => {
+        const span = (p.escanos / Math.max(350, tot26)) * Math.PI;
+        const next = a26 - span;
+        paths += `<path d="${arcWedgePath(cx, cy, 162, 232, a26, next)}" fill="${getSiglaColor(p.siglas)}" stroke="#0f172a" stroke-width="1"><title>2026 · ${p.siglas}: ${p.escanos} esc. (${fmtNum(p.porcentaje || 0)}%)</title></path>`;
+        a26 = next;
+      });
+    }
+
+    paths += `<line x1="${cx}" y1="22" x2="${cx}" y2="174" stroke="#fbbf24" stroke-width="2" stroke-dasharray="4 3" />`;
+    paths += `<text x="${cx}" y="232" text-anchor="middle" fill="#fbbf24" font-size="14" font-weight="700">176</text>`;
+    paths += `<text x="${cx}" y="248" text-anchor="middle" fill="#94a3b8" font-size="11">Mayoría absoluta</text>`;
+    paths += `<text x="${cx}" y="274" text-anchor="middle" fill="#94a3b8" font-size="11">Interior: 2023 (350) · Exterior: 2026 (${tot26}/350)</text>`;
+    svg.innerHTML = paths;
+  }
+
+  function renderBlocks() {
+    const container = document.getElementById("blocksContainer");
+    if (!container) return;
+    const seatMap = {};
+    nationalPartiesLive.forEach(p => {
+      if ((p.escanos || 0) > 0) seatMap[p.siglas] = p.escanos;
+    });
+    const availParties = nationalPartiesLive.filter(p => (p.escanos || 0) > 0);
+
+    container.innerHTML = "";
+    customBlocks.forEach(blk => {
+      const sum = blk.parties.reduce((acc, sig) => acc + (seatMap[sig] || 0), 0);
+      const pctWidth = Math.min(100, (sum / 350) * 100);
+      const hasMaj = sum >= 176;
+      const div = document.createElement("div");
+      div.className = "block-card";
+
+      const chipsHtml = availParties.map(p => {
+        const isSel = blk.parties.includes(p.siglas);
+        const col = getSiglaColor(p.siglas);
+        return `<button class="chip-btn ${isSel ? 'selected' : ''}" data-blk="${blk.id}" data-sig="${p.siglas}" style="${isSel ? 'background:' + col + ';' : ''}">
+          ${p.siglas} (${p.escanos})
+        </button>`;
+      }).join("");
+
+      div.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <input type="text" data-blk-name="${blk.id}" value="${blk.name}" style="background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:4px 8px; font-weight:700; font-size:0.9rem; min-width:240px;" />
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span style="font-size:1.05rem; font-weight:700; color:${hasMaj ? '#10b981' : 'var(--text)'};">
+              ${sum} / 176 escaños ${hasMaj ? '✅ MAYORÍA ABSOLUTA' : `(faltan ${176 - sum})`}
+            </span>
+            ${customBlocks.length > 1 ? `<button data-blk-del="${blk.id}" style="padding:3px 8px; border-color:#ef4444; color:#f87171;">×</button>` : ''}
+          </div>
+        </div>
+        <div class="maj-bar-wrap">
+          <div class="maj-bar-fill" style="width:${pctWidth.toFixed(2)}%; background:${hasMaj ? '#10b981' : '#38bdf8'};"></div>
+          <div class="maj-line" title="Mayoría absoluta: 176"></div>
+        </div>
+        <div class="block-chips">${chipsHtml || '<span style="font-size:0.8rem;color:var(--muted);">Esperando escaños en vivo...</span>'}</div>
+      `;
+      container.appendChild(div);
+    });
+
+    container.querySelectorAll("button[data-blk]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const bid = parseInt(btn.dataset.blk, 10);
+        const sig = btn.dataset.sig;
+        const blk = customBlocks.find(b => b.id === bid);
+        if (!blk) return;
+        if (blk.parties.includes(sig)) blk.parties = blk.parties.filter(s => s !== sig);
+        else blk.parties.push(sig);
+        renderBlocks();
+      });
+    });
+    container.querySelectorAll("input[data-blk-name]").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const bid = parseInt(inp.dataset.blkName, 10);
+        const blk = customBlocks.find(b => b.id === bid);
+        if (blk) blk.name = inp.value;
+      });
+    });
+    container.querySelectorAll("button[data-blk-del]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const bid = parseInt(btn.dataset.blkDel, 10);
+        customBlocks = customBlocks.filter(b => b.id !== bid);
+        renderBlocks();
+      });
+    });
+  }
+
+  async function fetchNationalResults() {
+    const resp = await fetch("https://resultados-elecciones.rtve.es/datos/congreso/2026/11/resultados/2026-resultados.json?t=" + Date.now());
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const json = await resp.json();
+    const res = json.resultados || {};
+    const partidos = (res.partidos || []).filter(p => (p.escanos || 0) > 0 || (p.porcentaje || 0) >= 0.5);
+    partidos.sort((a, b) => (b.escanos - a.escanos) || (b.votos - a.votos));
+    nationalPartiesLive = partidos;
+
+    document.getElementById("natStatus").innerHTML =
+      `Escrutado España: <strong>${fmtNum(res.escrutado || 0)}%</strong> · Participación: <strong>${fmtNum(res.participacion || 0)}%</strong> · Actualizado ${new Date().toLocaleTimeString("es-ES")}`;
+
+    const natTable = document.getElementById("natTable");
+    let html = `<thead><tr><th style="text-align:left;">Partido</th><th>Escaños</th><th>vs 2023</th><th>% Voto</th><th>Votos</th></tr></thead><tbody>`;
+    partidos.filter(p => (p.escanos || 0) > 0).forEach(p => {
+      const sKey = (p.siglas || "").toUpperCase();
+      const prev = HIST_2023_BY_SIGLA[sKey];
+      const diff = prev !== undefined ? (p.escanos - prev) : null;
+      const diffTxt = diff === null ? "—" : (diff > 0 ? `<span style="color:#10b981;">+${diff}</span>` : (diff < 0 ? `<span style="color:#f87171;">${diff}</span>` : "0"));
+      html += `<tr>
+        <td class="party-col" style="border-left:4px solid ${getSiglaColor(p.siglas)};">${p.siglas}</td>
+        <td style="font-weight:700; font-size:0.95rem;">${p.escanos}</td>
+        <td style="font-weight:700;">${diffTxt}</td>
+        <td>${fmtNum(p.porcentaje || 0)}%</td>
+        <td style="color:var(--muted);">${fmtInt(p.votos || 0)}</td>
+      </tr>`;
+    });
+    html += `</tbody>`;
+    natTable.innerHTML = html;
+
+    renderHemicycle(partidos);
+    renderBlocks();
+  }
+
+  document.getElementById("btnRefreshNat").addEventListener("click", () => {
+    document.getElementById("natStatus").textContent = "Actualizando España desde RTVE...";
+    fetchNationalResults().catch(e => {
+      document.getElementById("natStatus").textContent = "Error: " + e.message;
+    });
+  });
+
+  document.getElementById("btnAddBlock").addEventListener("click", () => {
+    customBlocks.push({ id: nextBlockId++, name: `Bloque ${customBlocks.length + 1}`, parties: [] });
+    renderBlocks();
+  });
+
+  // Precargar lista de las 52 provincias y resultados nacionales al abrir en segundo plano
   fetchRtveProvinces().catch(() => {});
+  fetchNationalResults().catch(() => {});
 
   validVotesInput.addEventListener("input", () => {
     state.totalValid = Math.max(1, parseInt(validVotesInput.value, 10) || 652243);
