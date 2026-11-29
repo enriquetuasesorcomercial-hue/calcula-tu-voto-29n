@@ -518,6 +518,7 @@
       <div id="deltaPartySummary" style="background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:16px;"></div>
       <div id="deltaPartyLists" style="background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:14px;"></div>
     </div>
+    <div id="deltaPartyHot" style="margin-top:14px;"></div>
   </div>
 
   <div class="card" style="margin-top: 6px;">
@@ -2084,6 +2085,80 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
       <div style="font-size:0.78rem; color:var(--muted); font-weight:700; text-transform:uppercase; margin:12px 0 6px 0;">Dónde más baja respecto a 2023 (pts)</div>
       ${renderBarList(topDown, false)}
     `;
+
+    // Provincias calientes (< 3% del voto) donde este partido puede GANAR o PERDER el último escaño
+    const hotEl = document.getElementById("deltaPartyHot");
+    if (hotEl) {
+      const canGain = [];
+      const canLose = [];
+      Object.values(rtveProvincesCache).forEach(prov => {
+        const seats = prov.escanos_total || 0;
+        const partidos = prov.partidos || [];
+        const tot = partidos.reduce((a, p) => a + (p.votos || 0), 0);
+        if (seats <= 0 || tot <= 0) return;
+        const q = [];
+        partidos.forEach(p => {
+          const v = p.votos || 0;
+          if ((v / tot) * 100 >= 3.0) {
+            for (let d = 1; d <= seats; d++) q.push({ val: v / d, sigla: p.siglas_n || p.siglas, fullSigla: p.siglas, d });
+          }
+        });
+        q.sort((a, b) => b.val - a.val);
+        if (q.length <= seats) return;
+        const lastW = q[seats - 1];
+        const nextL = q[seats];
+        const faltan = Math.floor((lastW.val - nextL.val) * nextL.d) + 1;
+        const pctFalta = (faltan / tot) * 100;
+        if (pctFalta > 3.5) return;
+
+        const matchItem = (item) => cfg.rtveMatch((item.fullSigla || "").toUpperCase()) || cfg.rtveMatch((item.sigla || "").toUpperCase());
+        if (matchItem(nextL)) {
+          canGain.push({ id: prov.id_provincia, nombre: prov.nombre, escr: prov.escrutado || 0, rival: lastW.sigla, faltan, pctFalta });
+        } else if (matchItem(lastW)) {
+          canLose.push({ id: prov.id_provincia, nombre: prov.nombre, escr: prov.escrutado || 0, rival: nextL.sigla, faltan, pctFalta });
+        }
+      });
+
+      canGain.sort((a, b) => a.pctFalta - b.pctFalta);
+      canLose.sort((a, b) => a.pctFalta - b.pctFalta);
+
+      const mkTable = (items, emptyMsg, isGain) => {
+        if (items.length === 0) return `<div style="font-size:0.82rem;color:var(--muted);padding:8px 0;">${emptyMsg}</div>`;
+        return `<table class="radar-table" style="font-size:0.8rem;"><thead><tr>
+          <th style="text-align:left;">Provincia</th><th>Escr.</th><th>${isGain ? 'Quitaría a' : 'Amenaza'}</th><th>${isGain ? 'Faltan' : 'Margen'}</th><th>%</th><th></th>
+        </tr></thead><tbody>` + items.map(x => `<tr>
+          <td class="party-col">${x.nombre}</td>
+          <td>${fmtNum(x.escr)}%</td>
+          <td><span class="radar-pill" style="background:${getSiglaColor(x.rival)}; min-width:65px; padding:2px 7px;">${x.rival}</span></td>
+          <td style="font-weight:700; color:${x.pctFalta < 0.5 ? '#fbbf24' : 'var(--text)'};">${fmtInt(x.faltan)}</td>
+          <td>${fmtNum(x.pctFalta)}%</td>
+          <td><button data-hot-prov="${x.id}" style="padding:2px 7px; font-size:0.74rem;">Ver</button></td>
+        </tr>`).join("") + `</tbody></table>`;
+      };
+
+      hotEl.innerHTML = `<div class="nat-grid">
+        <div style="background:var(--panel-2); border:1px solid var(--border); border-top:3px solid #10b981; border-radius:10px; padding:12px; overflow-x:auto;">
+          <h3 style="margin:0 0 8px 0; font-size:0.9rem; color:#10b981;">🟢 Dónde ${cfg.label} puede GANAR el último escaño (&lt;3,5% voto)</h3>
+          ${mkTable(canGain, "Ninguna provincia a menos del 3,5%.", true)}
+        </div>
+        <div style="background:var(--panel-2); border:1px solid var(--border); border-top:3px solid #f87171; border-radius:10px; padding:12px; overflow-x:auto;">
+          <h3 style="margin:0 0 8px 0; font-size:0.9rem; color:#f87171;">🔴 Dónde ${cfg.label} puede PERDER el último escaño (&lt;3,5% voto)</h3>
+          ${mkTable(canLose, "Ninguna provincia en riesgo a menos del 3,5%.", false)}
+        </div>
+      </div>`;
+
+      hotEl.querySelectorAll("button[data-hot-prov]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const pid = parseInt(btn.dataset.hotProv, 10);
+          document.getElementById("provinceSelect").value = String(pid);
+          if (rtveProvincesCache[pid]) {
+            applyProvinceData(rtveProvincesCache[pid]);
+            fetchProvinceMunicipalities(rtveProvincesCache[pid]).catch(() => {});
+          }
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      });
+    }
   }
 
   document.getElementById("btnRefreshNat").addEventListener("click", () => {
