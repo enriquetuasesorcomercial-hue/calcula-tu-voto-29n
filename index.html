@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laboratorio D'Hondt Cádiz (8 Escaños) — Proyecto 189</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #263348;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --win-bg: rgba(16, 185, 129, 0.16);
+      --win-border: #10b981;
+      --ninth-bg: rgba(245, 158, 11, 0.16);
+      --ninth-border: #f59e0b;
+      --pp: #0055a4;
+      --psoe: #e30613;
+      --vox: #63be21;
+      --aa: #00a86b;
+      --fa: #e6007e;
+      --otros: #64748b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 20px;
+    }
+    .container { max-width: 1320px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 1.45rem; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    button {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 13px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.86rem;
+      transition: all 0.15s ease;
+    }
+    button:hover { border-color: var(--accent); transform: translateY(-1px); }
+    button.active { background: var(--accent); color: #0b1220; border-color: var(--accent); }
+    .grid-main { display: grid; grid-template-columns: 380px 1fr; gap: 18px; align-items: start; }
+    @media (max-width: 980px) { .grid-main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+      margin-bottom: 18px;
+    }
+    .card h2 { margin: 0 0 12px 0; font-size: 1.05rem; color: var(--accent); }
+    .mode-bar {
+      display: flex; gap: 8px; align-items: center; justify-content: space-between;
+      background: var(--panel-2); padding: 10px 12px; border-radius: 8px; margin-bottom: 14px;
+      font-size: 0.85rem;
+    }
+    .party-row {
+      background: var(--panel-2); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px;
+      border-left: 5px solid var(--otros);
+    }
+    .party-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .party-name { font-weight: 700; font-size: 0.92rem; }
+    .party-input {
+      width: 96px; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px 8px; text-align: right; font-weight: 700; font-size: 0.9rem;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .party-meta { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
+    .seats-bar {
+      display: flex; gap: 6px; margin: 10px 0 14px 0; flex-wrap: wrap;
+    }
+    .seat-pill {
+      flex: 1; min-width: 72px; padding: 10px 8px; border-radius: 8px; text-align: center;
+      font-weight: 700; font-size: 0.82rem; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+    }
+    .summary-kpis {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px;
+    }
+    .kpi {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    }
+    .kpi-label { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .kpi-val { font-size: 1.15rem; font-weight: 700; margin-top: 3px; }
+    .duel-box {
+      background: rgba(56, 189, 248, 0.09); border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 8px; padding: 12px; font-size: 0.9rem; margin-bottom: 14px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { border: 1px solid var(--border); padding: 8px 6px; text-align: center; }
+    th { background: var(--panel-2); color: var(--muted); font-weight: 600; }
+    td.party-col { text-align: left; font-weight: 700; padding-left: 10px; }
+    .cell-win {
+      background: var(--win-bg); border: 2px solid var(--win-border) !important;
+      font-weight: 700; position: relative;
+    }
+    .cell-ninth {
+      background: var(--ninth-bg); border: 2px dashed var(--ninth-border) !important;
+      font-weight: 700;
+    }
+    .cell-excluded { opacity: 0.45; }
+    .formula-small { display: block; font-size: 0.72rem; color: var(--muted); font-weight: 400; }
+    .badge {
+      display: inline-block; padding: 2px 6px; border-radius: 999px; font-size: 0.7rem;
+      font-weight: 700; margin-top: 3px;
+    }
+    .badge-win { background: var(--win-border); color: #052e16; }
+    .badge-ninth { background: var(--ninth-border); color: #451a03; }
+    .steps-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
+    .step-item {
+      background: var(--panel-2); border-radius: 8px; padding: 8px 10px; font-size: 0.83rem;
+      border-left: 4px solid var(--win-border);
+    }
+    textarea {
+      width: 100%; min-height: 155px; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+      font-family: inherit; font-size: 0.85rem; resize: vertical;
+    }
+    .row-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; gap: 10px; }
+    .status-msg { font-size: 0.82rem; color: var(--win-border); }
+    .flow-diagram {
+      display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin: 12px 0 18px 0;
+    }
+    .flow-step {
+      flex: 1; min-width: 170px; background: var(--panel-2); border: 1px solid var(--border);
+      border-top: 3px solid var(--accent); border-radius: 10px; padding: 12px; font-size: 0.83rem;
+    }
+    .flow-step strong { display: block; color: var(--accent); margin-bottom: 4px; font-size: 0.88rem; }
+    .flow-arrow { display: flex; align-items: center; color: var(--accent); font-weight: 700; font-size: 1.2rem; }
+    @media (max-width: 820px) { .flow-arrow { display: none; } }
+    .formula-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 18px;
+    }
+    .formula-card {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+      font-size: 0.84rem;
+    }
+    .formula-math {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px;
+      font-family: Consolas, monospace; font-size: 0.82rem; color: #7dd3fc; margin: 8px 0;
+    }
+    .pseudo-box {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px;
+      font-family: Consolas, monospace; font-size: 0.82rem; color: #e2e8f0; white-space: pre-wrap;
+      line-height: 1.55;
+    }
+    .base-strip {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px;
+      margin-bottom: 16px; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 14px;
+    }
+    .base-item { border-left: 3px solid var(--accent); padding-left: 10px; }
+    .base-label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .base-val { font-size: 0.96rem; font-weight: 700; margin-top: 2px; }
+    .base-sub { font-size: 0.75rem; color: var(--muted); }
+    .config-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; margin-bottom: 16px;
+    }
+    .config-header {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      margin-bottom: 10px;
+    }
+    .config-header h2 { margin: 0; font-size: 1rem; color: var(--accent); }
+    .config-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px;
+    }
+    .config-field {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    }
+    .config-field label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+    .config-field input {
+      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px 8px; font-weight: 700; font-size: 0.88rem;
+    }
+    .config-note {
+      margin-top: 10px; font-size: 0.8rem; color: var(--muted);
+      background: rgba(56, 189, 248, 0.07); border-left: 3px solid var(--accent);
+      padding: 7px 10px; border-radius: 4px;
+    }
+    .h6-panel {
+      display: none; background: var(--panel); border: 1px solid var(--accent);
+      border-radius: 12px; padding: 14px 16px; margin-bottom: 16px;
+    }
+    .h6-panel.visible { display: block; }
+    .h6-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; margin-top: 10px;
+    }
+    .h6-box {
+      background: var(--panel-2); border-radius: 8px; padding: 9px 10px; border-left: 4px solid var(--accent);
+      font-size: 0.82rem;
+    }
+    .h6-box-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-weight: 700; }
+    .h6-delta-val { color: var(--accent); font-family: Consolas, monospace; }
+    input:disabled, button:disabled {
+      opacity: 0.55; cursor: not-allowed !important; transform: none !important;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>Laboratorio Interactivo Ley D'Hondt — Cádiz (8 Escaños)</h1>
+      <div class="subtitle">Proyecto 189 · Entradas → Fórmulas (Valor ÷ Divisor) → Ordenación → Reparto de 8 Escaños</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+      <div style="font-size:0.84rem; color:var(--muted);">
+        Barrera legal: <strong>3,0%</strong> · Válidos est. 2026: <strong>652.243</strong>
+      </div>
+      <button id="btnResetSim" style="border-color: var(--accent); color: var(--accent);">↺ Reiniciar simulación</button>
+    </div>
+  </header>
+
+  <section class="base-strip" id="baseStrip" aria-label="Datos iniciales del modelo">
+    <div id="baseStripTitle" style="grid-column: 1 / -1; font-size:0.78rem; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.04em;">
+      Referencia de Partida — Datos Base del Modelo (Cádiz 29-N)
+    </div>
+    <div class="base-item">
+      <div class="base-label" id="baseCensoLabel">Censo Electoral Cádiz 2026</div>
+      <div class="base-val" id="baseCensoVal">1.042.157 electores</div>
+      <div class="base-sub" id="baseCensoSub">1.007.105 provincia + 35.052 CERA (+2,4% vs 2023)</div>
+    </div>
+    <div class="base-item">
+      <div class="base-label">Participación Base (2023)</div>
+      <div class="base-val" id="basePartVal">63,34% → 660.129 votantes</div>
+      <div class="base-sub" id="basePartSub">Tasa exacta 2023 (63,34259%) aplicada al censo</div>
+    </div>
+    <div class="base-item">
+      <div class="base-label">Votos Válidos Estimados</div>
+      <div class="base-val" id="baseValidVal">652.243 votos</div>
+      <div class="base-sub" id="baseValidSub">Incluye blancos (excluye nulos)</div>
+    </div>
+    <div class="base-item">
+      <div class="base-label" id="baseRulesLabel">Reglas en Cádiz (29-N)</div>
+      <div class="base-val" id="baseRulesVal">8 escaños · Barrera 3,0%</div>
+      <div class="base-sub" id="baseRulesSub">Umbral mínimo ≈ 19.567 votos</div>
+    </div>
+    <div class="base-item">
+      <div class="base-label">Origen Base Central (H1)</div>
+      <div class="base-val" id="baseOriginVal">Promedio encuestas Cádiz</div>
+      <div class="base-sub" id="baseOriginSub">PP 28,5% · PSOE 26,1% · Vox 17,8% · AA 14,3% · FA 6,2%</div>
+    </div>
+  </section>
+
+  <section class="config-card" aria-label="Configuración editable del modelo">
+    <div class="config-header">
+      <h2>Parámetros de Origen Editables (Laboratorio del Modelo)</h2>
+      <span style="font-size:0.82rem; color:var(--text);">
+        Resultado calculado: <strong id="cfgVoters">660.129</strong> votantes → <strong id="cfgValid">652.243</strong> votos válidos
+      </span>
+    </div>
+    <div class="config-grid">
+      <div class="config-field">
+        <label for="cfgCenso">Censo electoral</label>
+        <input id="cfgCenso" type="number" value="1042157" min="1000" step="1000" />
+      </div>
+      <div class="config-field">
+        <label for="cfgPart">Participación (%)</label>
+        <input id="cfgPart" type="number" value="63.3426" min="1" max="100" step="0.5" />
+      </div>
+      <div class="config-field">
+        <label for="cfgValidRatio">% Válidos sobre votantes</label>
+        <input id="cfgValidRatio" type="number" value="98.8054" min="50" max="100" step="0.1" />
+      </div>
+      <div class="config-field">
+        <label for="cfgSeats">Escaños a repartir</label>
+        <input id="cfgSeats" type="number" value="8" min="1" max="45" step="1" />
+      </div>
+      <div class="config-field">
+        <label for="cfgThreshold">Barrera legal (%)</label>
+        <input id="cfgThreshold" type="number" value="3.0" min="0" max="15" step="0.5" />
+      </div>
+    </div>
+    <div class="config-note" id="cfgNote">
+      <strong>Nota didáctica:</strong> Si cambias solo la <em>Participación</em> manteniendo los mismos <code>%</code> de partido, el reparto de escaños no cambia, pero sí cambia cuántos votos hacen falta para el vuelco del último escaño. En cambio, cambiar <em>Escaños</em> (ej. 8 vs 9) o <em>Barrera</em> (ej. 3% vs 5%) sí altera directamente el reparto.
+    </div>
+  </section>
+
+  <div class="presets" id="presetButtons">
+    <button data-preset="H1" class="active">H1. Central (PP 3 / PSOE 2 / Vox 2 / AA 1)</button>
+    <button data-preset="H2">H2. Baja PP (PSOE 3 / PP 2 / Vox 2 / AA 1)</button>
+    <button data-preset="H3">H3. Sube PSOE (PSOE 3 / PP 3 / Vox 1 / AA 1)</button>
+    <button data-preset="H4">H4. Baja Vox (PP 3 / PSOE 3 / Vox 1 / AA 1)</button>
+    <button data-preset="H5">H5. Sube Adelante (PP 3 / PSOE 2 / Vox 2 / AA 1)</button>
+    <button data-preset="H6">H6. Configurable (Δ sobre H1)</button>
+    <button id="btnPreset2023" data-preset="2023">Base 2023 (proy. 8 esc.)</button>
+    <button data-preset="LIVE">Limpiar para Escrutinio Real 29-N</button>
+    <select id="provinceSelect" style="background:var(--panel-2); color:var(--text); border:1px solid #10b981; border-radius:8px; padding:8px 10px; font-weight:600; font-size:0.86rem;">
+      <option value="11">Cádiz (8 escaños)</option>
+    </select>
+    <button id="btnLoadRtve" style="border-color:#10b981; color:#10b981;">📡 Cargar RTVE en vivo</button>
+  </div>
+  <div id="rtveStatusBar" style="display:none; margin:-8px 0 14px 0; padding:9px 12px; border-radius:8px; background:rgba(16,185,129,0.12); border:1px solid #10b981; font-size:0.84rem;"></div>
+
+  <section class="h6-panel" id="h6Panel" aria-label="Configurador de variaciones H6">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <strong style="color:var(--accent); font-size:0.96rem;">Hipótesis H6 Configurable — Variación en puntos (Δ) sobre la Base H1</strong>
+      <span style="font-size:0.8rem; color:var(--muted);">Mueve cuánto sube (+) o baja (−) cada partido frente a H1; «Otros» se auto-ajusta al 100%.</span>
+    </div>
+    <div class="h6-grid" id="h6Grid"></div>
+  </section>
+
+  <div class="grid-main">
+    <div>
+      <div class="card">
+        <h2>1. Entradas (Inputs del Algoritmo)</h2>
+        <div class="mode-bar">
+          <span>Modo de entrada:</span>
+          <div>
+            <button id="btnModePct" class="active" style="padding:5px 10px;">Porcentaje (%)</button>
+            <button id="btnModeVotes" style="padding:5px 10px;">Votos reales</button>
+          </div>
+        </div>
+        <div class="mode-bar">
+          <span>Sistema de divisores:</span>
+          <div>
+            <button id="btnSysDhondt" class="active" style="padding:5px 10px;">D'Hondt (1,2,3...)</button>
+            <button id="btnSysSainte" style="padding:5px 10px;">Sainte-Laguë (1,3,5...)</button>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-size:0.83rem;">
+          <label for="validVotesInput">Base votos válidos totales:</label>
+          <input id="validVotesInput" type="number" class="party-input" value="652243" min="1" step="100" />
+        </div>
+        <div id="inputsContainer"></div>
+        <div style="margin-top:10px; padding:10px; background:var(--panel-2); border:1px dashed var(--border); border-radius:8px;">
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input id="newPartyName" type="text" placeholder="Ej. Podemos / SALF" style="flex:1; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:6px 8px; font-size:0.84rem;" />
+            <button id="btnAddParty" style="padding:6px 10px; border-color:var(--accent); color:var(--accent);">+ Añadir partido</button>
+          </div>
+          <div id="addPartyHint" style="font-size:0.75rem; color:var(--muted); margin-top:6px;">
+            <strong>¿Cuándo añadirlo esta noche?</strong> Solo si en RTVE supera la barrera legal del <strong>3,0%</strong> (≈ <strong>19.567</strong> votos) para entrar en cocientes, o si ronda el <strong>7,5%–9%</strong> (≈ <strong>48.918+</strong> votos) para pelear el último escaño. Por debajo del 3% déjalo en <em>Otros</em>.
+          </div>
+        </div>
+        <div style="font-size:0.82rem; color:var(--muted); display:flex; justify-content:space-between; margin-top:10px;">
+          <span>Suma introducida:</span>
+          <strong id="totalEntered" style="color:var(--text);">0</strong>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>4. Plantilla Facebook 29-N (Auto-rellena)</h2>
+        <textarea id="fbTemplate"></textarea>
+        <div class="row-actions">
+          <span class="status-msg" id="copyStatus"></span>
+          <button id="btnCopyFb">Copiar texto para Facebook</button>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2 id="titleResults">2. Salida (Reparto de los 8 Escaños — Cádiz)</h2>
+        <div class="seats-bar" id="seatsBar"></div>
+        <div class="summary-kpis" id="kpis"></div>
+        <div class="duel-box" id="duelBox"></div>
+        <h3 id="titleSteps" style="margin:0 0 8px 0; font-size:0.95rem; color:var(--muted);">Orden de asignación paso a paso (Escaño 1 → Escaño 8)</h3>
+        <div class="steps-list" id="stepsList"></div>
+      </div>
+
+      <div class="card">
+        <h2>3. Matriz de Fórmulas D'Hondt (Valor ÷ Divisor = Cociente)</h2>
+        <div style="font-size:0.82rem; color:var(--muted); margin-bottom:10px;">
+          Verde = entra en los escaños · Ámbar discontinuo = último cociente que se queda a las puertas · Atenuado = por debajo de la barrera legal.
+        </div>
+        <div style="overflow-x:auto;">
+          <table id="matrixTable"></table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 id="titleRounds">4. Carrera Ronda por Ronda (Orden en cada Escaño: E1 → E8)</h2>
+        <div style="font-size:0.82rem; color:var(--muted); margin-bottom:10px;">
+          Cada columna es el reparto de 1 escaño. En cada ronda, cada partido compite con su siguiente cociente disponible (<code>Base ÷ (escaños ya ganados + 1)</code>). La fila <strong>1.º (Gana)</strong> se lleva ese escaño; en la columna del <strong>Escaño 8</strong>, la fila <strong>2.º</strong> es el famoso «9.º cociente» que se queda a las puertas.
+        </div>
+        <div style="overflow-x:auto;">
+          <table id="roundsTable"></table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top: 6px;">
+    <h2>5. Anatomía del Algoritmo: Cómo se plantea y se construye paso a paso</h2>
+    <p style="font-size:0.88rem; color:var(--muted); margin-top:0;">
+      Un algoritmo matemático no «adivina» el futuro: traduce un problema real a <strong>datos medibles</strong>, aplica <strong>reglas y fórmulas exactas</strong>, y devuelve un resultado reproducible. Así se construye este modelo desde cero:
+    </p>
+
+    <h3 style="margin:12px 0 6px 0; font-size:0.95rem; color:var(--text);">A. Flujo de construcción (de los datos brutos a los 8 escaños)</h3>
+    <div class="flow-diagram">
+      <div class="flow-step">
+        <strong>1. Datos de Entrada</strong>
+        Censo (<code>1.042.157</code>), participación estimada (<code>63,34%</code>) y votos o <code>%</code> de cada partido.
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <strong>2. Filtro Legal (3%)</strong>
+        Se calcula el <code>%</code> sobre votos válidos. Quien no llegue al <code>3,0%</code> queda fuera del reparto.
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <strong>3. Matriz de Cocientes</strong>
+        Cada partido válido calcula sus 8 cocientes (<code>÷1, ÷2... ÷8</code>). Con 5 partidos salen <code>40</code> cocientes en total.
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <strong>4. Dos formas de ordenar</strong>
+        <strong>Global (Tabla 3):</strong> ordenas los 40 cocientes juntos.<br>
+        <strong>Por rondas (Tabla 4):</strong> en cada escaño eliges al <code>1.º</code> y le subes <code>+1</code> su divisor.
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <strong>5. Corte y Sensibilidad</strong>
+        Los 8 primeros ganan escaño. Comparar el <strong>8.º</strong> vs <strong>9.º</strong> mide cuántos votos faltan para volcarlo.
+      </div>
+    </div>
+
+    <h3 style="margin:14px 0 8px 0; font-size:0.95rem; color:var(--text);">B. Las 4 Fórmulas del Modelo Matemático</h3>
+    <div class="formula-grid">
+      <div class="formula-card">
+        <strong>1. Proyección Demográfica (Tamaño del pastel)</strong>
+        <div class="formula-math">Votos_válidos = Censo × %Participación × %Válidos</div>
+        Con el censo de Cádiz 2026 (<code>1.042.157</code>) y la tasa exacta de 2023 (<code>63,34259%</code>) salen <code>660.129</code> votantes y <code>652.243</code> votos válidos estimados.
+      </div>
+      <div class="formula-card">
+        <strong>2. Barrera Legal (Filtro de entrada)</strong>
+        <div class="formula-math">Si (Votos_p ÷ Total_válidos) &lt; 0,03 → Excluido</div>
+        Los votos en blanco sí cuentan en el denominador (votos válidos); los nulos no. Quien no supera el <code>3%</code> no genera cocientes.
+      </div>
+      <div class="formula-card">
+        <strong>3. Fórmula D'Hondt (Reparto por cocientes)</strong>
+        <div class="formula-math">Cociente(p, d) = Base_p ÷ d   (d = 1, 2, ..., 8)</div>
+        Cada partido compite con su base dividida entre el número de escaños que tendría si ganara esa ronda (<code>÷1</code> para el 1.º, <code>÷2</code> para el 2.º, etc.).
+      </div>
+      <div class="formula-card">
+        <strong>4. Fórmula de Vuelco (Sensibilidad del 8.º)</strong>
+        <div class="formula-math">Votos_vuelco = (Cociente_8º − Cociente_9º) × d_9º</div>
+        Explica el «peso» del voto: si el 9.º compite con <code>÷3</code>, cada punto de diferencia de cociente le cuesta <code>3×</code> votos nuevos; si compite con <code>÷2</code>, le cuesta <code>2×</code>.
+      </div>
+    </div>
+
+    <h3 style="margin:14px 0 8px 0; font-size:0.95rem; color:var(--text);">C. Qué datos se tienen en cuenta (Reglas fijas vs. Modelo configurable)</h3>
+    <div style="overflow-x:auto; margin-bottom:16px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Tipo de dato</th>
+            <th>Qué es en este modelo</th>
+            <th>¿Configurable aquí?</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="party-col">Sistema de divisores</td>
+            <td style="text-align:left; padding-left:10px;"><strong>D'Hondt</strong> (<code>1,2,3...</code>, España: prima estabilidad) o <strong>Sainte-Laguë</strong> (<code>1,3,5...</code>, Alemania: más proporcional).</td>
+            <td><strong>Sí</strong> (selector en Entradas)</td>
+          </tr>
+          <tr>
+            <td class="party-col">Escaños y barrera legal</td>
+            <td style="text-align:left; padding-left:10px;">Por ley en Cádiz 2026: <strong>8 escaños</strong> y barrera del <strong>3,0%</strong> sobre votos válidos.</td>
+            <td><strong>Sí</strong> (Parámetros de origen)</td>
+          </tr>
+          <tr>
+            <td class="party-col">Censo y participación</td>
+            <td style="text-align:left; padding-left:10px;"><code>1.042.157</code> electores y <code>63,34%</code> de partida (<code>652.243</code> válidos). Cambiar la participación escala los votos de vuelco sin alterar los <code>%</code> relativos.</td>
+            <td><strong>Sí</strong> (Parámetros de origen)</td>
+          </tr>
+          <tr>
+            <td class="party-col">Hipótesis H1–H5 y H6 (Δ)</td>
+            <td style="text-align:left; padding-left:10px;">Base de encuestas (H1) y variaciones en puntos (<code>Δ</code>) por partido (H2–H5 fijas; <strong>H6 configurable</strong> con sliders).</td>
+            <td><strong>Sí</strong> (H6 + sliders/inputs)</td>
+          </tr>
+          <tr>
+            <td class="party-col">Otros y partidos extra</td>
+            <td style="text-align:left; padding-left:10px;">Partidos &lt;3% y votos en blanco (cuadran el <code>100%</code>). Si un partido menor pasa del 3% esta noche, se añade con <code>+ Añadir partido</code>.</td>
+            <td><strong>Sí</strong> (+ Añadir partido)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="margin:14px 0 8px 0; font-size:0.95rem; color:var(--text);">D. Pseudocódigo (Las 2 formas equivalentes de programarlo)</h3>
+    <div class="pseudo-box">// FORMA A — Lista Global (lo que ves en la Tabla 3):
+1. PARA cada partido &gt;= 3%: calcular sus 8 cocientes (÷1, ÷2 ... ÷8) → salen 40 números
+2. ORDENAR esos 40 números de MAYOR a MENOR
+3. LOS 8 PRIMEROS son los 8 escaños; el 9.º es el primero que se queda fuera
+
+// FORMA B — Ronda por Ronda (lo que ves en la Tabla 4):
+1. Todos los partidos empiezan con escaños = 0 (divisor = 1)
+2. REPETIR 8 veces (Ronda 1 a Ronda 8):
+     - Calcular (votos / (escaños + 1)) de cada partido
+     - El partido con el cociente MÁS ALTO (el 1.º de la ronda) gana el escaño
+     - Sumar +1 a los escaños de ese ganador (su divisor sube para la siguiente ronda)</div>
+  </div>
+</div>
+
+<script>
+  const BASE_PARTIES = [
+    { id: "PP", name: "PP", color: "#0055a4", block: "D" },
+    { id: "PSOE", name: "PSOE", color: "#e30613", block: "I" },
+    { id: "Vox", name: "Vox", color: "#63be21", block: "D" },
+    { id: "AA", name: "Adelante Andalucía", color: "#00a86b", block: "I" },
+    { id: "FA", name: "Frente Amplio / Sumar", color: "#e6007e", block: "I" },
+    { id: "Otros", name: "Otros (<3% / Podemos / Blancos)", color: "#64748b", block: "O" }
+  ];
+  let PARTIES = [...BASE_PARTIES];
+  const EXTRA_COLORS = ["#8b5cf6", "#06b6d4", "#f97316", "#ec4899", "#eab308"];
+
+  const PRESETS = {
+    H1:   { mode: "pct", total: 652243, values: { PP: 28.5, PSOE: 26.1, Vox: 17.8, AA: 14.3, FA: 6.2, Otros: 7.1 } },
+    H2:   { mode: "pct", total: 652243, values: { PP: 25.5, PSOE: 26.1, Vox: 18.8, AA: 14.3, FA: 6.2, Otros: 9.1 } },
+    H3:   { mode: "pct", total: 652243, values: { PP: 28.5, PSOE: 29.1, Vox: 15.8, AA: 14.3, FA: 6.2, Otros: 6.1 } },
+    H4:   { mode: "pct", total: 652243, values: { PP: 29.5, PSOE: 26.1, Vox: 15.8, AA: 14.3, FA: 6.2, Otros: 8.1 } },
+    H5:   { mode: "pct", total: 652243, values: { PP: 28.5, PSOE: 25.1, Vox: 17.8, AA: 17.3, FA: 6.2, Otros: 5.1 } },
+    H6:   { mode: "pct", total: 652243, values: { PP: 28.5, PSOE: 26.1, Vox: 17.8, AA: 14.3, FA: 6.2, Otros: 7.1 } },
+    "2023": { mode: "votes", total: 652243, values: { PP: 226973, PSOE: 216221, Vox: 99019, AA: 9409, FA: 84067, Otros: 16554 } },
+    LIVE: { mode: "votes", total: 652243, values: { PP: 0, PSOE: 0, Vox: 0, AA: 0, FA: 0, Otros: 0 } }
+  };
+
+  let state = {
+    currentPreset: "H1",
+    isOfficialLocked: false,
+    provinceId: 11,
+    provinceName: "Cádiz",
+    mode: "pct",
+    system: "dhondt",
+    totalValid: 652243,
+    seats: 8,
+    threshold: 3.0,
+    h6Deltas: { PP: 0, PSOE: 0, Vox: 0, AA: 0, FA: 0 },
+    values: { ...PRESETS.H1.values }
+  };
+  let rtveProvincesCache = {};
+  const HIST_2023_PROVINCIAS = {"4": {"nombre": "Almería", "censo2023": 516114, "votantes2023": 324405, "validos2023": 321242, "partPct2023": 62.8553, "validRatio2023": 99.025, "partidos": [{"sigla": "PP", "votos": 131524}, {"sigla": "PSOE", "votos": 93282}, {"sigla": "VOX", "votos": 68364}, {"sigla": "SUMAR", "votos": 21485}, {"sigla": "PACMA", "votos": 1962}], "otros2023": 4625}, "11": {"nombre": "Cádiz", "censo2023": 1017958, "votantes2023": 644801, "validos2023": 637098, "partPct2023": 63.3426, "validRatio2023": 98.8054, "partidos": [{"sigla": "PP", "votos": 221703}, {"sigla": "PSOE", "votos": 211200}, {"sigla": "VOX", "votos": 96720}, {"sigla": "SUMAR", "votos": 82115}, {"sigla": "ADELANTE ANDALUCÍA", "votos": 9191}], "otros2023": 16169}, "14": {"nombre": "Córdoba", "censo2023": 645288, "votantes2023": 455564, "validos2023": 448602, "partPct2023": 70.5986, "validRatio2023": 98.4718, "partidos": [{"sigla": "PP", "votos": 169976}, {"sigla": "PSOE", "votos": 144080}, {"sigla": "VOX", "votos": 62526}, {"sigla": "SUMAR", "votos": 61594}, {"sigla": "PACMA", "votos": 2699}], "otros2023": 7727}, "18": {"nombre": "Granada", "censo2023": 765478, "votantes2023": 509486, "validos2023": 502845, "partPct2023": 66.5579, "validRatio2023": 98.6965, "partidos": [{"sigla": "PP", "votos": 185996}, {"sigla": "PSOE", "votos": 165862}, {"sigla": "VOX", "votos": 81080}, {"sigla": "SUMAR", "votos": 58567}, {"sigla": "PACMA", "votos": 3143}], "otros2023": 8197}, "21": {"nombre": "Huelva", "censo2023": 402504, "votantes2023": 260861, "validos2023": 256804, "partPct2023": 64.8095, "validRatio2023": 98.4448, "partidos": [{"sigla": "PP", "votos": 93565}, {"sigla": "PSOE", "votos": 92326}, {"sigla": "VOX", "votos": 37572}, {"sigla": "SUMAR", "votos": 26752}, {"sigla": "XH", "votos": 1931}], "otros2023": 4658}, "23": {"nombre": "Jaén", "censo2023": 518371, "votantes2023": 373657, "validos2023": 368731, "partPct2023": 72.0829, "validRatio2023": 98.6817, "partidos": [{"sigla": "PP", "votos": 137617}, {"sigla": "PSOE", "votos": 133819}, {"sigla": "VOX", "votos": 54400}, {"sigla": "SUMAR", "votos": 29461}, {"sigla": "JM+", "votos": 8293}], "otros2023": 5141}, "29": {"nombre": "Málaga", "censo2023": 1239846, "votantes2023": 798557, "validos2023": 788338, "partPct2023": 64.4078, "validRatio2023": 98.7203, "partidos": [{"sigla": "PP", "votos": 302000}, {"sigla": "PSOE", "votos": 239172}, {"sigla": "VOX", "votos": 129758}, {"sigla": "SUMAR", "votos": 96652}, {"sigla": "PACMA", "votos": 8487}], "otros2023": 12269}, "41": {"nombre": "Sevilla", "censo2023": 1564082, "votantes2023": 1075133, "validos2023": 1059358, "partPct2023": 68.7389, "validRatio2023": 98.5327, "partidos": [{"sigla": "PSOE", "votos": 387760}, {"sigla": "PP", "votos": 353663}, {"sigla": "SUMAR", "votos": 148745}, {"sigla": "VOX", "votos": 141087}, {"sigla": "PACMA", "votos": 9288}], "otros2023": 18815}, "22": {"nombre": "Huesca", "censo2023": 173391, "votantes2023": 121148, "validos2023": 119895, "partPct2023": 69.8698, "validRatio2023": 98.9657, "partidos": [{"sigla": "PP", "votos": 45783}, {"sigla": "PSOE", "votos": 40307}, {"sigla": "VOX", "votos": 15155}, {"sigla": "SUMAR", "votos": 13774}, {"sigla": "EXISTE", "votos": 1312}], "otros2023": 3564}, "44": {"nombre": "Teruel", "censo2023": 106352, "votantes2023": 76561, "validos2023": 75913, "partPct2023": 71.9883, "validRatio2023": 99.1536, "partidos": [{"sigla": "PP", "votos": 26586}, {"sigla": "PSOE", "votos": 22226}, {"sigla": "EXISTE", "votos": 11348}, {"sigla": "VOX", "votos": 9932}, {"sigla": "SUMAR", "votos": 4126}], "otros2023": 1695}, "50": {"nombre": "Zaragoza", "censo2023": 740060, "votantes2023": 523410, "validos2023": 518705, "partPct2023": 70.7253, "validRatio2023": 99.1011, "partidos": [{"sigla": "PP", "votos": 186776}, {"sigla": "PSOE", "votos": 159858}, {"sigla": "VOX", "votos": 79376}, {"sigla": "SUMAR", "votos": 69925}, {"sigla": "EXISTE", "votos": 7780}], "otros2023": 14990}, "33": {"nombre": "Asturias", "censo2023": 959023, "votantes2023": 603183, "validos2023": 597032, "partPct2023": 62.8956, "validRatio2023": 98.9802, "partidos": [{"sigla": "PP", "votos": 212816}, {"sigla": "PSOE", "votos": 205049}, {"sigla": "SUMAR", "votos": 88630}, {"sigla": "VOX", "votos": 74571}, {"sigla": "PACMA", "votos": 3167}], "otros2023": 12799}, "7": {"nombre": "Illes Balears", "censo2023": 828755, "votantes2023": 508233, "validos2023": 503280, "partPct2023": 61.3249, "validRatio2023": 99.0254, "partidos": [{"sigla": "PP", "votos": 179303}, {"sigla": "PSOE", "votos": 151786}, {"sigla": "SUMAR", "votos": 83487}, {"sigla": "VOX", "votos": 76547}, {"sigla": "PACMA", "votos": 4969}], "otros2023": 7188}, "35": {"nombre": "Las Palmas", "censo2023": 898882, "votantes2023": 534912, "validos2023": 529337, "partPct2023": 59.5086, "validRatio2023": 98.9578, "partidos": [{"sigla": "PSOE", "votos": 175671}, {"sigla": "PP", "votos": 136857}, {"sigla": "VOX", "votos": 77343}, {"sigla": "SUMAR", "votos": 54369}, {"sigla": "NC-bc", "votos": 42430}, {"sigla": "CCa", "votos": 33558}], "otros2023": 9109}, "38": {"nombre": "Santa Cruz de Tenerife", "censo2023": 881217, "votantes2023": 500777, "validos2023": 494373, "partPct2023": 56.8279, "validRatio2023": 98.7212, "partidos": [{"sigla": "PP", "votos": 174770}, {"sigla": "PSOE", "votos": 165590}, {"sigla": "CCa", "votos": 82805}, {"sigla": "SUMAR", "votos": 53632}, {"sigla": "PACMA", "votos": 6147}], "otros2023": 11429}, "39": {"nombre": "Cantabria", "censo2023": 507818, "votantes2023": 355145, "validos2023": 350150, "partPct2023": 69.9355, "validRatio2023": 98.5935, "partidos": [{"sigla": "PP", "votos": 147326}, {"sigla": "PSOE", "votos": 116596}, {"sigla": "VOX", "votos": 49243}, {"sigla": "SUMAR", "votos": 29713}, {"sigla": "PACMA", "votos": 2089}], "otros2023": 5183}, "2": {"nombre": "Albacete", "censo2023": 307988, "votantes2023": 223917, "validos2023": 221191, "partPct2023": 72.7032, "validRatio2023": 98.7826, "partidos": [{"sigla": "PP", "votos": 88299}, {"sigla": "PSOE", "votos": 76322}, {"sigla": "VOX", "votos": 36750}, {"sigla": "SUMAR", "votos": 15834}, {"sigla": "PACMA", "votos": 1261}], "otros2023": 2725}, "13": {"nombre": "Ciudad Real", "censo2023": 391495, "votantes2023": 286895, "validos2023": 282979, "partPct2023": 73.2819, "validRatio2023": 98.635, "partidos": [{"sigla": "PP", "votos": 114709}, {"sigla": "PSOE", "votos": 100102}, {"sigla": "VOX", "votos": 46046}, {"sigla": "SUMAR", "votos": 17405}, {"sigla": "PACMA", "votos": 1319}], "otros2023": 3398}, "16": {"nombre": "Cuenca", "censo2023": 152694, "votantes2023": 115280, "validos2023": 113808, "partPct2023": 75.4974, "validRatio2023": 98.7231, "partidos": [{"sigla": "PP", "votos": 45255}, {"sigla": "PSOE", "votos": 42528}, {"sigla": "VOX", "votos": 17700}, {"sigla": "SUMAR", "votos": 6325}, {"sigla": "PACMA", "votos": 387}], "otros2023": 1613}, "19": {"nombre": "Guadalajara", "censo2023": 196983, "votantes2023": 142744, "validos2023": 140913, "partPct2023": 72.4651, "validRatio2023": 98.7173, "partidos": [{"sigla": "PP", "votos": 51195}, {"sigla": "PSOE", "votos": 46479}, {"sigla": "VOX", "votos": 27126}, {"sigla": "SUMAR", "votos": 12907}, {"sigla": "PACMA", "votos": 1039}], "otros2023": 2167}, "45": {"nombre": "Toledo", "censo2023": 542567, "votantes2023": 392988, "validos2023": 387200, "partPct2023": 72.4312, "validRatio2023": 98.5272, "partidos": [{"sigla": "PP", "votos": 146533}, {"sigla": "PSOE", "votos": 126072}, {"sigla": "VOX", "votos": 76044}, {"sigla": "SUMAR", "votos": 31876}, {"sigla": "PACMA", "votos": 2024}], "otros2023": 4651}, "5": {"nombre": "Ávila", "censo2023": 136669, "votantes2023": 99120, "validos2023": 97956, "partPct2023": 72.5256, "validRatio2023": 98.8257, "partidos": [{"sigla": "PP", "votos": 42369}, {"sigla": "PSOE", "votos": 26828}, {"sigla": "VOX", "votos": 15068}, {"sigla": "XAV", "votos": 7362}, {"sigla": "SUMAR", "votos": 5027}], "otros2023": 1302}, "9": {"nombre": "Burgos", "censo2023": 296401, "votantes2023": 204886, "validos2023": 202569, "partPct2023": 69.1246, "validRatio2023": 98.8691, "partidos": [{"sigla": "PP", "votos": 82329}, {"sigla": "PSOE", "votos": 69775}, {"sigla": "VOX", "votos": 25858}, {"sigla": "SUMAR", "votos": 17508}, {"sigla": "VB", "votos": 1774}], "otros2023": 5325}, "24": {"nombre": "León", "censo2023": 422917, "votantes2023": 277726, "validos2023": 275240, "partPct2023": 65.6692, "validRatio2023": 99.1049, "partidos": [{"sigla": "PP", "votos": 101605}, {"sigla": "PSOE", "votos": 92578}, {"sigla": "VOX", "votos": 35451}, {"sigla": "U.P.L.", "votos": 22675}, {"sigla": "SUMAR", "votos": 18577}], "otros2023": 4354}, "34": {"nombre": "Palencia", "censo2023": 137642, "votantes2023": 98079, "validos2023": 96962, "partPct2023": 71.2566, "validRatio2023": 98.8611, "partidos": [{"sigla": "PP", "votos": 40709}, {"sigla": "PSOE", "votos": 33613}, {"sigla": "VOX", "votos": 12504}, {"sigla": "SUMAR", "votos": 5877}, {"sigla": "VP", "votos": 1917}], "otros2023": 2342}, "37": {"nombre": "Salamanca", "censo2023": 300506, "votantes2023": 201419, "validos2023": 199110, "partPct2023": 67.0266, "validRatio2023": 98.8536, "partidos": [{"sigla": "PP", "votos": 93318}, {"sigla": "PSOE", "votos": 60718}, {"sigla": "VOX", "votos": 29203}, {"sigla": "SUMAR", "votos": 11012}, {"sigla": "ESPAÑA VACIADA", "votos": 1062}], "otros2023": 3797}, "40": {"nombre": "Segovia", "censo2023": 119454, "votantes2023": 89945, "validos2023": 88613, "partPct2023": 75.2968, "validRatio2023": 98.5191, "partidos": [{"sigla": "PP", "votos": 39894}, {"sigla": "PSOE", "votos": 27113}, {"sigla": "VOX", "votos": 12510}, {"sigla": "SUMAR", "votos": 7137}, {"sigla": "PACMA", "votos": 307}], "otros2023": 1652}, "42": {"nombre": "Soria", "censo2023": 75768, "votantes2023": 51157, "validos2023": 50769, "partPct2023": 67.5179, "validRatio2023": 99.2416, "partidos": [{"sigla": "PP", "votos": 18895}, {"sigla": "PSOE", "votos": 14966}, {"sigla": "SY", "votos": 9697}, {"sigla": "VOX", "votos": 4978}, {"sigla": "SUMAR", "votos": 1711}], "otros2023": 522}, "47": {"nombre": "Valladolid", "censo2023": 431381, "votantes2023": 319312, "validos2023": 316309, "partPct2023": 74.0209, "validRatio2023": 99.0595, "partidos": [{"sigla": "PP", "votos": 129170}, {"sigla": "PSOE", "votos": 103596}, {"sigla": "VOX", "votos": 47948}, {"sigla": "SUMAR", "votos": 28049}, {"sigla": "ESPAÑA VACIADA", "votos": 1226}], "otros2023": 6320}, "49": {"nombre": "Zamora", "censo2023": 162998, "votantes2023": 104671, "validos2023": 103410, "partPct2023": 64.2161, "validRatio2023": 98.7953, "partidos": [{"sigla": "PP", "votos": 46196}, {"sigla": "PSOE", "votos": 33601}, {"sigla": "VOX", "votos": 13652}, {"sigla": "SUMAR", "votos": 5839}, {"sigla": "Zsi", "votos": 1843}], "otros2023": 2279}, "8": {"nombre": "Barcelona", "censo2023": 4243500, "votantes2023": 2688720, "validos2023": 2667478, "partPct2023": 63.3609, "validRatio2023": 99.21, "partidos": [{"sigla": "PSOE", "votos": 952347}, {"sigla": "SUMAR", "votos": 405993}, {"sigla": "PP", "votos": 367519}, {"sigla": "ERC", "votos": 328697}, {"sigla": "JxCAT - JUNTS", "votos": 258159}, {"sigla": "VOX", "votos": 201775}, {"sigla": "CUP-PR", "votos": 67266}, {"sigla": "PACMA", "votos": 28201}], "otros2023": 57521}, "17": {"nombre": "Girona", "censo2023": 546370, "votantes2023": 327159, "validos2023": 322988, "partPct2023": 59.8787, "validRatio2023": 98.7251, "partidos": [{"sigla": "PSOE", "votos": 93448}, {"sigla": "JxCAT - JUNTS", "votos": 63251}, {"sigla": "ERC", "votos": 47531}, {"sigla": "SUMAR", "votos": 35344}, {"sigla": "PP", "votos": 31341}, {"sigla": "VOX", "votos": 22706}, {"sigla": "CUP-PR", "votos": 18229}, {"sigla": "PACMA", "votos": 3531}, {"sigla": "PDeCAT-E-CiU", "votos": 3388}], "otros2023": 4219}, "25": {"nombre": "Lleida", "censo2023": 317225, "votantes2023": 186929, "validos2023": 184539, "partPct2023": 58.9263, "validRatio2023": 98.7214, "partidos": [{"sigla": "PSOE", "votos": 54414}, {"sigla": "ERC", "votos": 34331}, {"sigla": "JxCAT - JUNTS", "votos": 33228}, {"sigla": "PP", "votos": 23699}, {"sigla": "SUMAR", "votos": 14561}, {"sigla": "VOX", "votos": 12560}, {"sigla": "CUP-PR", "votos": 5449}, {"sigla": "PDeCAT-E-CiU", "votos": 1865}], "otros2023": 4432}, "43": {"nombre": "Tarragona", "censo2023": 596689, "votantes2023": 372426, "validos2023": 368024, "partPct2023": 62.4154, "validRatio2023": 98.818, "partidos": [{"sigla": "PSOE", "votos": 121126}, {"sigla": "ERC", "votos": 55461}, {"sigla": "PP", "votos": 51061}, {"sigla": "SUMAR", "votos": 41719}, {"sigla": "JxCAT - JUNTS", "votos": 40791}, {"sigla": "VOX", "votos": 38039}, {"sigla": "CUP-PR", "votos": 8700}, {"sigla": "PACMA", "votos": 3797}], "otros2023": 7330}, "6": {"nombre": "Badajoz", "censo2023": 550702, "votantes2023": 398233, "validos2023": 391461, "partPct2023": 72.3137, "validRatio2023": 98.2995, "partidos": [{"sigla": "PSOE", "votos": 153473}, {"sigla": "PP", "votos": 148068}, {"sigla": "VOX", "votos": 53492}, {"sigla": "SUMAR", "votos": 26778}, {"sigla": "BQEX", "votos": 3885}], "otros2023": 5765}, "10": {"nombre": "Cáceres", "censo2023": 339491, "votantes2023": 239747, "validos2023": 235851, "partPct2023": 70.6195, "validRatio2023": 98.375, "partidos": [{"sigla": "PSOE", "votos": 91692}, {"sigla": "PP", "votos": 89633}, {"sigla": "VOX", "votos": 32076}, {"sigla": "SUMAR", "votos": 16354}, {"sigla": "BQEX", "votos": 1922}], "otros2023": 4174}, "15": {"nombre": "A Coruña", "censo2023": 1085673, "votantes2023": 683187, "validos2023": 677702, "partPct2023": 62.9275, "validRatio2023": 99.1971, "partidos": [{"sigla": "PP", "votos": 292272}, {"sigla": "PSOE", "votos": 190897}, {"sigla": "SUMAR", "votos": 82618}, {"sigla": "B.N.G.", "votos": 67653}, {"sigla": "VOX", "votos": 34410}], "otros2023": 9852}, "27": {"nombre": "Lugo", "censo2023": 337755, "votantes2023": 200709, "validos2023": 198566, "partPct2023": 59.4244, "validRatio2023": 98.9323, "partidos": [{"sigla": "PP", "votos": 99769}, {"sigla": "PSOE", "votos": 60163}, {"sigla": "B.N.G.", "votos": 17197}, {"sigla": "SUMAR", "votos": 10287}, {"sigla": "VOX", "votos": 8643}], "otros2023": 2507}, "32": {"nombre": "Ourense", "censo2023": 355765, "votantes2023": 188065, "validos2023": 186271, "partPct2023": 52.8621, "validRatio2023": 99.0461, "partidos": [{"sigla": "PP", "votos": 93182}, {"sigla": "PSOE", "votos": 56035}, {"sigla": "B.N.G.", "votos": 15317}, {"sigla": "SUMAR", "votos": 10171}, {"sigla": "VOX", "votos": 9080}], "otros2023": 2486}, "36": {"nombre": "Pontevedra", "censo2023": 909434, "votantes2023": 579125, "validos2023": 573124, "partPct2023": 63.6797, "validRatio2023": 98.9638, "partidos": [{"sigla": "PP", "votos": 227658}, {"sigla": "PSOE", "votos": 179737}, {"sigla": "SUMAR", "votos": 75615}, {"sigla": "B.N.G.", "votos": 53828}, {"sigla": "VOX", "votos": 27539}], "otros2023": 8747}, "28": {"nombre": "Madrid", "censo2023": 5224561, "votantes2023": 3639500, "validos2023": 3608673, "partPct2023": 69.6614, "validRatio2023": 99.153, "partidos": [{"sigla": "PP", "votos": 1463183}, {"sigla": "PSOE", "votos": 1004599}, {"sigla": "SUMAR", "votos": 557780}, {"sigla": "VOX", "votos": 506164}, {"sigla": "PACMA", "votos": 21742}], "otros2023": 55205}, "31": {"nombre": "Navarra", "censo2023": 519918, "votantes2023": 345095, "validos2023": 341844, "partPct2023": 66.3749, "validRatio2023": 99.0579, "partidos": [{"sigla": "PSOE", "votos": 93553}, {"sigla": "EH Bildu", "votos": 58954}, {"sigla": "PP", "votos": 57134}, {"sigla": "U.P.N.", "votos": 52188}, {"sigla": "SUMAR", "votos": 43922}, {"sigla": "VOX", "votos": 19491}, {"sigla": "GBAI", "votos": 9938}], "otros2023": 6664}, "1": {"nombre": "Araba/Álava", "censo2023": 260214, "votantes2023": 170538, "validos2023": 169107, "partPct2023": 65.5376, "validRatio2023": 99.1609, "partidos": [{"sigla": "PSOE", "votos": 46775}, {"sigla": "EH Bildu", "votos": 32987}, {"sigla": "PP", "votos": 30212}, {"sigla": "EAJ-PNV", "votos": 28075}, {"sigla": "SUMAR", "votos": 21561}, {"sigla": "VOX", "votos": 6573}], "otros2023": 2924}, "20": {"nombre": "Gipuzkoa", "censo2023": 585873, "votantes2023": 378965, "validos2023": 376621, "partPct2023": 64.6838, "validRatio2023": 99.3815, "partidos": [{"sigla": "EH Bildu", "votos": 117321}, {"sigla": "PSOE", "votos": 87709}, {"sigla": "EAJ-PNV", "votos": 85026}, {"sigla": "SUMAR", "votos": 40081}, {"sigla": "PP", "votos": 32721}, {"sigla": "VOX", "votos": 7877}], "otros2023": 5886}, "48": {"nombre": "Bizkaia", "censo2023": 942983, "votantes2023": 614944, "validos2023": 609693, "partPct2023": 65.2126, "validRatio2023": 99.1461, "partidos": [{"sigla": "EAJ-PNV", "votos": 164188}, {"sigla": "PSOE", "votos": 157448}, {"sigla": "EH Bildu", "votos": 125867}, {"sigla": "PP", "votos": 70533}, {"sigla": "SUMAR", "votos": 66592}, {"sigla": "VOX", "votos": 16069}], "otros2023": 8996}, "30": {"nombre": "Murcia", "censo2023": 1099703, "votantes2023": 755255, "validos2023": 747797, "partPct2023": 68.6781, "validRatio2023": 99.0125, "partidos": [{"sigla": "PP", "votos": 307972}, {"sigla": "PSOE", "votos": 189210}, {"sigla": "VOX", "votos": 163124}, {"sigla": "SUMAR", "votos": 71578}, {"sigla": "PACMA", "votos": 5063}], "otros2023": 10850}, "26": {"nombre": "La Rioja", "censo2023": 252091, "votantes2023": 176945, "validos2023": 174663, "partPct2023": 70.1909, "validRatio2023": 98.7103, "partidos": [{"sigla": "PP", "votos": 79715}, {"sigla": "PSOE", "votos": 62322}, {"sigla": "VOX", "votos": 17056}, {"sigla": "SUMAR", "votos": 11470}, {"sigla": "PACMA", "votos": 723}], "otros2023": 3377}, "3": {"nombre": "Alacant/Alicante", "censo2023": 1306311, "votantes2023": 908842, "validos2023": 899192, "partPct2023": 69.5732, "validRatio2023": 98.9382, "partidos": [{"sigla": "PP", "votos": 330293}, {"sigla": "PSOE", "votos": 287737}, {"sigla": "VOX", "votos": 146133}, {"sigla": "SUMAR", "votos": 115787}, {"sigla": "PACMA", "votos": 7335}], "otros2023": 11907}, "12": {"nombre": "Castelló/Castellón", "censo2023": 430830, "votantes2023": 311581, "validos2023": 307930, "partPct2023": 72.3211, "validRatio2023": 98.8282, "partidos": [{"sigla": "PP", "votos": 108302}, {"sigla": "PSOE", "votos": 100530}, {"sigla": "VOX", "votos": 48913}, {"sigla": "SUMAR", "votos": 44187}, {"sigla": "PACMA", "votos": 1968}], "otros2023": 4030}, "46": {"nombre": "València/Valencia", "censo2023": 1999340, "votantes2023": 1451187, "validos2023": 1437161, "partPct2023": 72.5833, "validRatio2023": 99.0335, "partidos": [{"sigla": "PP", "votos": 483469}, {"sigla": "PSOE", "votos": 461353}, {"sigla": "SUMAR", "votos": 242839}, {"sigla": "VOX", "votos": 218657}, {"sigla": "PACMA", "votos": 10334}], "otros2023": 20509}, "51": {"nombre": "Ceuta", "censo2023": 63310, "votantes2023": 33674, "validos2023": 33321, "partPct2023": 53.1891, "validRatio2023": 98.9517, "partidos": [{"sigla": "PP", "votos": 12918}, {"sigla": "PSOE", "votos": 11332}, {"sigla": "VOX", "votos": 7752}, {"sigla": "SUMAR", "votos": 821}, {"sigla": "FO", "votos": 53}], "otros2023": 445}, "52": {"nombre": "Melilla", "censo2023": 61118, "votantes2023": 27649, "validos2023": 27349, "partPct2023": 45.2387, "validRatio2023": 98.915, "partidos": [{"sigla": "PP", "votos": 13446}, {"sigla": "PSOE", "votos": 6943}, {"sigla": "VOX", "votos": 4359}, {"sigla": "CpM", "votos": 1298}, {"sigla": "SUMAR", "votos": 827}], "otros2023": 476}};
+
+  function resetOriginParams() {
+    document.getElementById("cfgCenso").value = 1042157;
+    document.getElementById("cfgPart").value = 63.3426;
+    document.getElementById("cfgValidRatio").value = 98.8054;
+    document.getElementById("cfgSeats").value = 8;
+    document.getElementById("cfgThreshold").value = 3.0;
+    state.seats = 8;
+    state.threshold = 3.0;
+    state.totalValid = 652243;
+    document.getElementById("cfgVoters").textContent = "660.129";
+    document.getElementById("cfgValid").textContent = "652.243";
+    validVotesInput.value = 652243;
+    state.provinceId = 11;
+    state.provinceName = "Cádiz";
+    const sel = document.getElementById("provinceSelect");
+    if (sel) sel.value = "11";
+    document.getElementById("rtveStatusBar").style.display = "none";
+    updateBaseStripForProvince("Cádiz", 1042157, 63.3426, 660129, 652243, 8, true, false);
+  }
+
+  function setOfficialLock(locked) {
+    state.isOfficialLocked = locked;
+    ["cfgCenso", "cfgPart", "cfgValidRatio", "cfgSeats", "cfgThreshold", "validVotesInput", "btnModePct", "btnModeVotes", "newPartyName", "btnAddParty"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = locked;
+    });
+    inputsContainer.querySelectorAll("input, button").forEach(el => {
+      el.disabled = locked;
+    });
+  }
+
+  function loadHist2023IntoProvince(pid, isScale2026 = true) {
+    const h = HIST_2023_PROVINCIAS[String(pid)];
+    if (!h) return false;
+    const scale = isScale2026 ? (state.totalValid / (h.validos2023 || 1)) : 1;
+    const PARTY_COLORS = {
+      "PP": "#0055a4", "PSOE": "#e30613", "VOX": "#63be21", "SUMAR": "#e6007e",
+      "ERC": "#ffb232", "JxCAT - JUNTS": "#00c3b2", "EH Bildu": "#b5cf18",
+      "EAJ-PNV": "#008000", "B.N.G.": "#76b3dd", "CCa": "#ffd700", "U.P.N.": "#00599b",
+      "ADELANTE ANDALUCÍA": "#00a86b", "PACMA": "#a3c614", "CUP-PR": "#ffed00"
+    };
+    PARTIES = h.partidos.map((item, idx) => ({
+      id: item.sigla,
+      name: item.sigla,
+      color: PARTY_COLORS[item.sigla] || EXTRA_COLORS[idx % EXTRA_COLORS.length],
+      block: "O"
+    }));
+    PARTIES.push({ id: "Otros", name: "Otros (<1% / Blancos)", color: "#64748b", block: "O" });
+
+    state.values = {};
+    h.partidos.forEach(item => {
+      if (state.mode === "pct") {
+        state.values[item.sigla] = +((item.votos / (h.validos2023 || 1)) * 100).toFixed(2);
+      } else {
+        state.values[item.sigla] = Math.round(item.votos * scale);
+      }
+    });
+    if (state.mode === "pct") {
+      state.values.Otros = +((h.otros2023 / (h.validos2023 || 1)) * 100).toFixed(2);
+    } else {
+      state.values.Otros = Math.round(h.otros2023 * scale);
+    }
+    return true;
+  }
+
+  function loadPreset(presetKey) {
+    const p = PRESETS[presetKey] || PRESETS.H1;
+    setOfficialLock(false);
+    const keepProvId = state.provinceId || 11;
+    if (presetKey === "2023" && keepProvId !== 11 && HIST_2023_PROVINCIAS[String(keepProvId)]) {
+      state.currentPreset = "2023";
+      state.mode = "votes";
+      state.system = "dhondt";
+      document.querySelectorAll("#presetButtons button").forEach(b => b.classList.toggle("active", b.dataset.preset === "2023"));
+      document.getElementById("btnModePct").classList.remove("active");
+      document.getElementById("btnModeVotes").classList.add("active");
+      document.getElementById("btnSysDhondt").classList.add("active");
+      document.getElementById("btnSysSainte").classList.remove("active");
+      document.getElementById("h6Panel").classList.remove("visible");
+      loadHist2023IntoProvince(keepProvId, true);
+      renderInputs();
+      recalculate();
+      return;
+    }
+    PARTIES = [...BASE_PARTIES];
+    state.currentPreset = presetKey;
+    state.mode = p.mode;
+    state.system = "dhondt";
+    resetOriginParams();
+    state.totalValid = p.total;
+    state.values = { ...p.values };
+    validVotesInput.value = state.totalValid;
+    document.querySelectorAll("#presetButtons button").forEach(b => {
+      b.classList.toggle("active", b.dataset.preset === presetKey);
+    });
+    document.getElementById("btnModePct").classList.toggle("active", state.mode === "pct");
+    document.getElementById("btnModeVotes").classList.toggle("active", state.mode === "votes");
+    document.getElementById("btnSysDhondt").classList.add("active");
+    document.getElementById("btnSysSainte").classList.remove("active");
+    if (presetKey === "H6") {
+      state.h6Deltas = { PP: 0, PSOE: 0, Vox: 0, AA: 0, FA: 0 };
+      renderH6Panel();
+    }
+    document.getElementById("h6Panel").classList.toggle("visible", presetKey === "H6");
+    renderInputs();
+    recalculate();
+  }
+
+  function renderH6Panel() {
+    const grid = document.getElementById("h6Grid");
+    grid.innerHTML = "";
+    const baseH1 = PRESETS.H1.values;
+    PARTIES.filter(p => p.id !== "Otros").forEach(p => {
+      const d = state.h6Deltas[p.id] || 0;
+      const finalVal = Math.max(0, +(baseH1[p.id] + d).toFixed(1));
+      const box = document.createElement("div");
+      box.className = "h6-box";
+      box.style.borderLeftColor = p.color;
+      box.innerHTML = `
+        <div class="h6-box-top">
+          <span>${p.name}</span>
+          <span class="h6-delta-val" id="h6Val_${p.id}">${d >= 0 ? '+' : ''}${d.toFixed(1)} pts → ${finalVal.toFixed(1)}%</span>
+        </div>
+        <input type="range" data-h6="${p.id}" min="-10" max="10" step="0.5" value="${d}" />
+        <div style="font-size:0.74rem; color:var(--muted);">Base H1: ${baseH1[p.id].toFixed(1)}%</div>
+      `;
+      grid.appendChild(box);
+    });
+
+    // 6.ª tarjeta de control: qué cae dentro de Otros (<3% / Blancos)
+    const otrosBox = document.createElement("div");
+    otrosBox.className = "h6-box";
+    otrosBox.id = "h6OtrosBox";
+    otrosBox.style.borderLeftColor = "#64748b";
+    otrosBox.innerHTML = `
+      <div class="h6-box-top">
+        <span>Otros (&lt;3% / Blancos)</span>
+        <span class="h6-delta-val" id="h6Val_Otros" style="color:#cbd5e1;">+0.0 pts → ${baseH1.Otros.toFixed(1)}%</span>
+      </div>
+      <div id="h6OtrosVotes" style="font-size:0.82rem; font-weight:600; margin:6px 0 3px 0;">≈ ${fmtInt((baseH1.Otros / 100) * state.totalValid)} votos</div>
+      <div id="h6OtrosHint" style="font-size:0.74rem; color:var(--muted);">Base H1: ${baseH1.Otros.toFixed(1)}% · Auto-ajuste al 100%</div>
+    `;
+    grid.appendChild(otrosBox);
+
+    grid.querySelectorAll("input[data-h6]").forEach(rng => {
+      rng.addEventListener("input", e => {
+        const id = e.target.dataset.h6;
+        state.h6Deltas[id] = parseFloat(e.target.value) || 0;
+        const baseH1 = PRESETS.H1.values;
+        let sumTop5 = 0;
+        PARTIES.filter(p => p.id !== "Otros").forEach(p => {
+          const val = Math.max(0, +(baseH1[p.id] + (state.h6Deltas[p.id] || 0)).toFixed(1));
+          state.values[p.id] = val;
+          sumTop5 += val;
+          const lbl = document.getElementById(`h6Val_${p.id}`);
+          if (lbl) {
+            const dv = state.h6Deltas[p.id] || 0;
+            lbl.textContent = `${dv >= 0 ? '+' : ''}${dv.toFixed(1)} pts → ${val.toFixed(1)}%`;
+          }
+        });
+        const otrosRaw = +(100 - sumTop5).toFixed(1);
+        state.values.Otros = Math.max(0, otrosRaw);
+        const deltaOtros = +(state.values.Otros - baseH1.Otros).toFixed(1);
+        const lblOtros = document.getElementById("h6Val_Otros");
+        const votesOtros = document.getElementById("h6OtrosVotes");
+        const hintOtros = document.getElementById("h6OtrosHint");
+        if (lblOtros && votesOtros && hintOtros) {
+          lblOtros.textContent = `${deltaOtros >= 0 ? '+' : ''}${deltaOtros.toFixed(1)} pts → ${state.values.Otros.toFixed(1)}%`;
+          votesOtros.textContent = `≈ ${fmtInt((state.values.Otros / 100) * state.totalValid)} votos`;
+          if (otrosRaw < 0) {
+            lblOtros.style.color = "#f87171";
+            hintOtros.style.color = "#f87171";
+            hintOtros.textContent = `¡Aviso! Los 5 partidos suman ${sumTop5.toFixed(1)}% (>100%)`;
+          } else {
+            lblOtros.style.color = "#cbd5e1";
+            hintOtros.style.color = "var(--muted)";
+            hintOtros.textContent = `Base H1: ${baseH1.Otros.toFixed(1)}% · Auto-ajuste al 100%`;
+          }
+        }
+        renderInputs();
+        recalculate();
+      });
+    });
+  }
+
+  function getDivisor(escanosGanados) {
+    return state.system === "dhondt" ? (escanosGanados + 1) : (2 * escanosGanados + 1);
+  }
+
+  const inputsContainer = document.getElementById("inputsContainer");
+  const validVotesInput = document.getElementById("validVotesInput");
+
+  function fmtNum(n, dec = 2) {
+    return n.toLocaleString("es-ES", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  }
+  function fmtInt(n) {
+    return Math.round(n).toLocaleString("es-ES");
+  }
+
+  function renderInputs() {
+    inputsContainer.innerHTML = "";
+    const isPct = state.mode === "pct";
+    const maxSlider = isPct ? 45 : Math.max(300000, state.totalValid * 0.45);
+    const stepSlider = isPct ? 0.1 : 500;
+
+    PARTIES.forEach(p => {
+      const val = state.values[p.id];
+      const div = document.createElement("div");
+      div.className = "party-row";
+      div.style.borderLeftColor = p.color;
+
+      const equivText = isPct
+        ? `≈ ${fmtInt((val / 100) * state.totalValid)} votos`
+        : `${state.totalValid > 0 ? fmtNum((val / state.totalValid) * 100) : "0,00"}%`;
+
+      const removeBtn = p.custom
+        ? `<button data-remove="${p.id}" title="Quitar partido" style="padding:2px 7px; font-size:0.75rem; border-color:#ef4444; color:#f87171;">×</button>`
+        : "";
+
+      div.innerHTML = `
+        <div class="party-top">
+          <span class="party-name">${p.name}</span>
+          <div style="display:flex; align-items:center; gap:5px;">
+            ${removeBtn}
+            <input type="number" class="party-input" data-party="${p.id}"
+                   value="${val}" min="0" step="${isPct ? '0.1' : '100'}" />
+          </div>
+        </div>
+        <input type="range" data-range="${p.id}" min="0" max="${maxSlider}" step="${stepSlider}" value="${val}" />
+        <div class="party-meta">
+          <span>${equivText}</span>
+          <span>${p.id === "Otros" ? "Bolsa minoritarios/blancos" : `Barrera legal: ${fmtNum(state.threshold, 1)}%`}</span>
+        </div>
+      `;
+      inputsContainer.appendChild(div);
+    });
+
+    inputsContainer.querySelectorAll("button[data-remove]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.remove;
+        PARTIES = PARTIES.filter(p => p.id !== id);
+        delete state.values[id];
+        renderInputs();
+        recalculate();
+      });
+    });
+
+    inputsContainer.querySelectorAll("input[data-party]").forEach(inp => {
+      inp.addEventListener("input", e => {
+        const id = e.target.dataset.party;
+        state.values[id] = Math.max(0, parseFloat(e.target.value) || 0);
+        const slider = inputsContainer.querySelector(`input[data-range="${id}"]`);
+        if (slider) slider.value = state.values[id];
+        recalculate();
+      });
+    });
+
+    inputsContainer.querySelectorAll("input[data-range]").forEach(rng => {
+      rng.addEventListener("input", e => {
+        const id = e.target.dataset.range;
+        state.values[id] = parseFloat(e.target.value) || 0;
+        const numInp = inputsContainer.querySelector(`input[data-party="${id}"]`);
+        if (numInp) numInp.value = state.values[id];
+        recalculate();
+      });
+    });
+  }
+
+  function recalculate() {
+    const isPct = state.mode === "pct";
+    const sumEntered = Object.values(state.values).reduce((a, b) => a + b, 0);
+    const denom = isPct ? 100 : (sumEntered > 0 ? sumEntered : state.totalValid);
+
+    document.getElementById("totalEntered").textContent = isPct
+      ? `${fmtNum(sumEntered)}%`
+      : `${fmtInt(sumEntered)} votos`;
+
+    const baseForHint = isPct ? state.totalValid : denom;
+    const minLegalVotes = Math.ceil((state.threshold / 100) * baseForHint);
+    const minSeatVotes = Math.ceil(0.075 * baseForHint);
+    const hintEl = document.getElementById("addPartyHint");
+    if (hintEl) {
+      hintEl.innerHTML = `<strong>¿Cuándo añadirlo esta noche?</strong> Solo si en RTVE supera el <strong>${fmtNum(state.threshold, 1)}%</strong> (≈ <strong>${fmtInt(minLegalVotes)}</strong> votos sobre los válidos actuales) para entrar en cocientes, o si ronda el <strong>7,5%–9%</strong> (≈ <strong>${fmtInt(minSeatVotes)}+</strong> votos) para pelear el último escaño. Por debajo del ${fmtNum(state.threshold, 1)}% déjalo en <em>Otros</em>.`;
+    }
+
+    // Actualizar metadatos de equivalencia
+    PARTIES.forEach(p => {
+      const meta = inputsContainer.querySelector(`input[data-party="${p.id}"]`)?.closest(".party-row")?.querySelector(".party-meta span");
+      if (meta) {
+        const v = state.values[p.id];
+        meta.textContent = isPct
+          ? `≈ ${fmtInt((v / 100) * state.totalValid)} votos`
+          : `${denom > 0 ? fmtNum((v / denom) * 100) : "0,00"}%`;
+      }
+    });
+
+    // Algoritmo D'Hondt
+    const quotients = [];
+    const partyPct = {};
+    const partyVotes = {};
+
+    PARTIES.forEach(p => {
+      const raw = state.values[p.id];
+      const pct = isPct ? raw : (denom > 0 ? (raw / denom) * 100 : 0);
+      const votes = isPct ? (raw / 100) * state.totalValid : raw;
+      partyPct[p.id] = pct;
+      partyVotes[p.id] = votes;
+
+      // "Otros" representa suma de candidaturas <3% y blancos, no compite como lista única
+      if (p.id !== "Otros" && pct >= state.threshold) {
+        for (let idx = 0; idx < state.seats; idx++) {
+          const d = getDivisor(idx);
+          quotients.push({
+            party: p,
+            divisor: d,
+            value: isPct ? pct / d : votes / d,
+            pctVal: pct / d,
+            voteVal: votes / d
+          });
+        }
+      }
+    });
+
+    quotients.sort((a, b) => b.value - a.value);
+    const winners = quotients.slice(0, state.seats);
+    const ninth = quotients[state.seats] || null;
+
+    const seats = {};
+    PARTIES.forEach(p => seats[p.id] = 0);
+    winners.forEach(w => seats[w.party.id]++);
+
+    renderResults(seats, winners, ninth, partyPct, partyVotes);
+    renderMatrix(seats, winners, ninth, partyPct, partyVotes);
+    renderRoundsTable(partyPct, partyVotes);
+    renderFbTemplate(seats, winners, ninth, partyPct);
+  }
+
+  function renderResults(seats, winners, ninth, partyPct, partyVotes) {
+    const btn2023 = document.getElementById("btnPreset2023");
+    if (btn2023) btn2023.textContent = `Base 2023 (proy. ${state.seats} esc.)`;
+    document.getElementById("titleResults").textContent = `2. Salida (Reparto de los ${state.seats} Escaños — ${state.provinceName})`;
+    document.getElementById("titleSteps").textContent = `Orden de asignación paso a paso (Escaño 1 → Escaño ${state.seats})`;
+    document.getElementById("titleRounds").textContent = `4. Carrera Ronda por Ronda (Orden en cada Escaño: E1 → E${state.seats})`;
+    const seatsBar = document.getElementById("seatsBar");
+    seatsBar.innerHTML = "";
+    winners.forEach((w, idx) => {
+      const pill = document.createElement("div");
+      pill.className = "seat-pill";
+      pill.style.background = w.party.color;
+      pill.innerHTML = `E${idx + 1} · ${w.party.id}<div style="font-size:0.72rem; opacity:0.9;">(÷${w.divisor})</div>`;
+      seatsBar.appendChild(pill);
+    });
+
+    const der = seats.PP + seats.Vox;
+    const izq = seats.PSOE + seats.AA + seats.FA;
+
+    const lastIdx = state.seats - 1;
+    const lastW = winners[lastIdx];
+
+    const summaryParties = PARTIES.filter(p => p.id !== "Otros" && (seats[p.id] || 0) > 0)
+      .map(p => `${p.id}: ${seats[p.id]}`).join(" · ") || "Sin escaños aún";
+
+    document.getElementById("kpis").innerHTML = `
+      <div class="kpi"><div class="kpi-label">Provincia (${state.seats} esc.)</div><div class="kpi-val" style="font-size:1rem;">${state.provinceName}</div></div>
+      <div class="kpi"><div class="kpi-label">Reparto actual</div><div class="kpi-val" style="font-size:0.95rem;">${summaryParties}</div></div>
+      <div class="kpi"><div class="kpi-label">${state.seats}.º Escaño (Corte)</div><div class="kpi-val">${lastW ? `${lastW.party.id} (÷${lastW.divisor})` : "—"}</div></div>
+    `;
+
+    const duelBox = document.getElementById("duelBox");
+    if (lastW && ninth) {
+      const diffPct = lastW.pctVal - ninth.pctVal;
+      const diffVotes = lastW.voteVal - ninth.voteVal;
+      const votesNeededForNinth = Math.ceil(diffVotes * ninth.divisor);
+      duelBox.innerHTML = `
+        <strong>Duelo por el ${state.seats}.º escaño:</strong>
+        El ${state.seats}.º entra para <strong>${lastW.party.name} (÷${lastW.divisor})</strong> con <strong>${fmtNum(lastW.pctVal)}%</strong> (${fmtInt(lastW.voteVal)} en cociente),
+        dejando fuera en ${state.seats + 1}.º lugar a <strong>${ninth.party.name} (÷${ninth.divisor})</strong> con <strong>${fmtNum(ninth.pctVal)}%</strong> (${fmtInt(ninth.voteVal)}).<br>
+        <strong>Margen:</strong> ${fmtNum(diffPct)} puntos de cociente → a <strong>${ninth.party.name}</strong> le harían falta aprox. <strong>+${fmtInt(votesNeededForNinth)} votos</strong> propios (manteniendo el resto igual) para arrebatarle ese ${state.seats}.º escaño.
+      `;
+    } else {
+      duelBox.innerHTML = `Introduce votos o porcentajes válidos (≥ ${fmtNum(state.threshold, 1)}%) para calcular el duelo del último escaño.`;
+    }
+
+    const stepsList = document.getElementById("stepsList");
+    stepsList.innerHTML = "";
+    winners.forEach((w, idx) => {
+      const base = state.mode === "pct" ? `${fmtNum(partyPct[w.party.id])}%` : fmtInt(partyVotes[w.party.id]);
+      const res = state.mode === "pct" ? `${fmtNum(w.pctVal)}%` : fmtInt(w.voteVal);
+      const item = document.createElement("div");
+      item.className = "step-item";
+      item.style.borderLeftColor = w.party.color;
+      item.innerHTML = `<strong>Escaño ${idx + 1}: ${w.party.name}</strong><br>${base} ÷ ${w.divisor} = <strong>${res}</strong>`;
+      stepsList.appendChild(item);
+    });
+  }
+
+  function renderMatrix(seats, winners, ninth, partyPct, partyVotes) {
+    const table = document.getElementById("matrixTable");
+    const winMap = new Map();
+    winners.forEach((w, idx) => winMap.set(`${w.party.id}-${w.divisor}`, idx + 1));
+    const ninthKey = ninth ? `${ninth.party.id}-${ninth.divisor}` : "";
+
+    const maxWon = Math.max(3, ...PARTIES.filter(p => p.id !== "Otros").map(p => (seats[p.id] || 0) + 1));
+    const numCols = Math.min(20, Math.max(4, maxWon));
+    const divs = Array.from({ length: numCols }, (_, i) => getDivisor(i));
+    let html = `<thead><tr><th>Partido (Base)</th>${divs.map(d => `<th>÷ ${d}</th>`).join("")}</tr></thead><tbody>`;
+    PARTIES.filter(p => p.id !== "Otros").forEach(p => {
+      const pct = partyPct[p.id];
+      const votes = partyVotes[p.id];
+      const excluded = pct < 3.0;
+      const baseTxt = state.mode === "pct" ? `${fmtNum(pct)}%` : `${fmtInt(votes)}`;
+
+      html += `<tr class="${excluded ? 'cell-excluded' : ''}">`;
+      html += `<td class="party-col" style="border-left:4px solid ${p.color};">${p.name}<span class="formula-small">Base: ${baseTxt} ${excluded ? '(<3% fuera)' : ''}</span></td>`;
+
+      divs.forEach(d => {
+        const key = `${p.id}-${d}`;
+        const pos = winMap.get(key);
+        const isNinth = !pos && key === ninthKey;
+        const cls = pos ? "cell-win" : (isNinth ? "cell-ninth" : "");
+        const resTxt = state.mode === "pct" ? `${fmtNum(pct / d)}%` : `${fmtInt(votes / d)}`;
+        const badge = pos
+          ? `<span class="badge badge-win">Escaño ${pos}</span>`
+          : (isNinth ? `<span class="badge badge-ninth">9.º (fuera)</span>` : "");
+
+        html += `<td class="${cls}">
+          ${resTxt}
+          <span class="formula-small">${baseTxt} ÷ ${d}</span>
+          ${badge}
+        </td>`;
+      });
+      html += `</tr>`;
+    });
+    html += `</tbody>`;
+    table.innerHTML = html;
+  }
+
+  function renderRoundsTable(partyPct, partyVotes) {
+    const table = document.getElementById("roundsTable");
+    const active = PARTIES.filter(p => p.id !== "Otros" && partyPct[p.id] >= state.threshold);
+    if (active.length === 0) {
+      table.innerHTML = `<tbody><tr><td style='padding:12px;color:var(--muted);'>Sin candidaturas ≥ ${fmtNum(state.threshold, 1)}% para simular las rondas.</td></tr></tbody>`;
+      return;
+    }
+
+    const wonCount = {};
+    active.forEach(p => wonCount[p.id] = 0);
+
+    const rounds = [];
+    for (let r = 0; r < state.seats; r++) {
+      const contenders = active.map(p => {
+        const d = getDivisor(wonCount[p.id]);
+        const pctVal = partyPct[p.id] / d;
+        const voteVal = partyVotes[p.id] / d;
+        return {
+          party: p,
+          divisor: d,
+          sortVal: state.mode === "pct" ? pctVal : voteVal,
+          pctVal,
+          voteVal
+        };
+      });
+      contenders.sort((a, b) => b.sortVal - a.sortVal);
+      rounds.push(contenders);
+      wonCount[contenders[0].party.id]++;
+    }
+
+    let html = "<thead><tr><th>Puesto</th>";
+    for (let r = 1; r <= state.seats; r++) {
+      html += `<th>Escaño ${r}</th>`;
+    }
+    html += "</tr></thead><tbody>";
+
+    for (let rank = 0; rank < active.length; rank++) {
+      const label = rank === 0 ? "1.º (Gana)" : `${rank + 1}.º`;
+      html += `<tr><td class="party-col">${label}</td>`;
+      for (let r = 0; r < state.seats; r++) {
+        const c = rounds[r][rank];
+        const isWin = rank === 0;
+        const isNinthGlobal = (r === state.seats - 1 && rank === 1);
+        const cls = isWin ? "cell-win" : (isNinthGlobal ? "cell-ninth" : "");
+        const valTxt = state.mode === "pct" ? `${fmtNum(c.pctVal)}%` : fmtInt(c.voteVal);
+        html += `<td class="${cls}" style="border-top: 3px solid ${c.party.color};">
+          <span style="font-weight:700;">${c.party.id}</span>
+          <span class="formula-small">÷${c.divisor} → ${valTxt}</span>
+        </td>`;
+      }
+      html += "</tr>";
+    }
+    html += "</tbody>";
+    table.innerHTML = html;
+  }
+
+  function renderFbTemplate(seats, winners, ninth, partyPct) {
+    const w8 = winners[state.seats - 1];
+    const diffVotes = (w8 && ninth) ? Math.ceil((w8.voteVal - ninth.voteVal) * ninth.divisor) : 0;
+    const lines = PARTIES.filter(p => p.id !== "Otros" && ((seats[p.id] || 0) > 0 || (partyPct[p.id] || 0) >= state.threshold))
+      .map(p => `▪️ ${p.name}: ${seats[p.id] || 0} escaños (${fmtNum(partyPct[p.id] || 0, 1)}%)`)
+      .join("\n");
+    const text = `📊 POR QUÉ TU VOTO CUENTA: EL VEREDICTO EN ${state.provinceName.toUpperCase()}
+
+Ya tenemos los datos del escrutinio en ${state.provinceName} y toca comprobar cómo se ha comportado la matemática de la ley D'Hondt.
+
+🗳️ EL RESULTADO (${state.seats} escaños):
+${lines}
+
+⚖️ LA CLAVE DEL ${state.seats}.º ESCAÑO:
+Finalmente, el último diputado de ${state.provinceName} ha caído del lado de ${w8 ? w8.party.name : '[PARTIDO]'} (÷${w8 ? w8.divisor : 'X'}), dejando fuera a ${ninth ? ninth.party.name : '[PARTIDO SIGUIENTE]'} (÷${ninth ? ninth.divisor : 'X'}) por una diferencia equivalente a unos ${fmtInt(diffVotes)} votos.
+
+¿Os esperabais este reparto o os ha sorprendido el giro final? Os leo en comentarios 👇`;
+    document.getElementById("fbTemplate").value = text;
+  }
+
+  // Eventos de presets y modo
+  document.getElementById("presetButtons").addEventListener("click", e => {
+    const btn = e.target.closest("button[data-preset]");
+    if (!btn) return;
+    loadPreset(btn.dataset.preset);
+  });
+
+  document.getElementById("btnResetSim").addEventListener("click", () => {
+    loadPreset(state.currentPreset || "H1");
+  });
+
+  document.getElementById("btnModePct").addEventListener("click", () => {
+    if (state.mode === "pct") return;
+    const sum = Object.values(state.values).reduce((a, b) => a + b, 0) || state.totalValid;
+    PARTIES.forEach(p => {
+      state.values[p.id] = parseFloat(((state.values[p.id] / sum) * 100).toFixed(2));
+    });
+    state.mode = "pct";
+    document.getElementById("btnModePct").classList.add("active");
+    document.getElementById("btnModeVotes").classList.remove("active");
+    renderInputs();
+    recalculate();
+  });
+
+  document.getElementById("btnModeVotes").addEventListener("click", () => {
+    if (state.mode === "votes") return;
+    PARTIES.forEach(p => {
+      state.values[p.id] = Math.round((state.values[p.id] / 100) * state.totalValid);
+    });
+    state.mode = "votes";
+    document.getElementById("btnModeVotes").classList.add("active");
+    document.getElementById("btnModePct").classList.remove("active");
+    renderInputs();
+    recalculate();
+  });
+
+  document.getElementById("btnSysDhondt").addEventListener("click", () => {
+    state.system = "dhondt";
+    document.getElementById("btnSysDhondt").classList.add("active");
+    document.getElementById("btnSysSainte").classList.remove("active");
+    recalculate();
+  });
+
+  document.getElementById("btnSysSainte").addEventListener("click", () => {
+    state.system = "sainte";
+    document.getElementById("btnSysSainte").classList.add("active");
+    document.getElementById("btnSysDhondt").classList.remove("active");
+    recalculate();
+  });
+
+  function updateOriginParams() {
+    const censo = Math.max(1000, parseFloat(document.getElementById("cfgCenso").value) || 1042157);
+    const part = Math.min(100, Math.max(1, parseFloat(document.getElementById("cfgPart").value) || 63.3426));
+    const validRatio = Math.min(100, Math.max(50, parseFloat(document.getElementById("cfgValidRatio").value) || 98.8054));
+    const seats = Math.min(45, Math.max(1, parseInt(document.getElementById("cfgSeats").value, 10) || 8));
+    const threshold = Math.min(15, Math.max(0, parseFloat(document.getElementById("cfgThreshold").value) || 0));
+
+    const voters = Math.round(censo * (part / 100));
+    const validVotes = Math.round(voters * (validRatio / 100));
+
+    state.seats = seats;
+    state.threshold = threshold;
+    state.totalValid = validVotes;
+    validVotesInput.value = validVotes;
+    document.getElementById("cfgVoters").textContent = fmtInt(voters);
+    document.getElementById("cfgValid").textContent = fmtInt(validVotes);
+    recalculate();
+  }
+
+  document.getElementById("btnAddParty").addEventListener("click", () => {
+    const inp = document.getElementById("newPartyName");
+    const rawName = (inp.value || "").trim();
+    if (!rawName) return;
+    const id = rawName.replace(/[^a-zA-Z0-9]/g, "").slice(0, 10) || ("P" + PARTIES.length);
+    if (PARTIES.some(p => p.id.toLowerCase() === id.toLowerCase())) return;
+    const customCount = PARTIES.filter(p => p.custom).length;
+    const color = EXTRA_COLORS[customCount % EXTRA_COLORS.length];
+    const otrosIdx = PARTIES.findIndex(p => p.id === "Otros");
+    const newParty = { id, name: rawName, color, block: "O", custom: true };
+    if (otrosIdx >= 0) PARTIES.splice(otrosIdx, 0, newParty);
+    else PARTIES.push(newParty);
+    state.values[id] = 0;
+    inp.value = "";
+    renderInputs();
+    recalculate();
+  });
+
+  ["cfgCenso", "cfgPart", "cfgValidRatio", "cfgSeats", "cfgThreshold"].forEach(id => {
+    document.getElementById(id).addEventListener("input", updateOriginParams);
+  });
+
+  async function fetchRtveProvinces() {
+    const resp = await fetch("https://resultados-elecciones.rtve.es/datos/congreso/2026/11/mapa/2026-mapa.json?t=" + Date.now());
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const data = await resp.json();
+    const map = {};
+    const walk = (obj) => {
+      if (!obj || typeof obj !== "object") return;
+      if (obj.id_provincia && obj.nombre && Array.isArray(obj.partidos)) {
+        const pid = parseInt(obj.id_provincia, 10);
+        const seats = parseInt(obj.escanos_total, 10) || 0;
+        if (pid >= 1 && pid <= 52 && seats >= 1 && seats <= 45 && obj.nNormalizado !== "espana") {
+          map[pid] = obj;
+        }
+      }
+      if (Array.isArray(obj)) obj.forEach(walk);
+      else Object.keys(obj).forEach(k => walk(obj[k]));
+    };
+    walk(data);
+    rtveProvincesCache = map;
+
+    const sel = document.getElementById("provinceSelect");
+    const list = Object.values(map).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+    if (list.length > 0) {
+      const current = state.provinceId || 11;
+      sel.innerHTML = list.map(p => `<option value="${p.id_provincia}" ${p.id_provincia == current ? "selected" : ""}>${p.nombre} (${p.escanos_total} esc.)</option>`).join("");
+    }
+    return map;
+  }
+
+  function updateBaseStripForProvince(provName, censo, partPctUsed, voters, validVotes, seats, isCadiz, isRealData = false) {
+    document.getElementById("baseStripTitle").textContent = `Referencia de Partida — Datos Base del Modelo (${provName} 29-N)`;
+    document.getElementById("baseCensoLabel").textContent = `Censo Electoral ${provName} 2026`;
+    document.getElementById("baseCensoVal").textContent = `${fmtInt(censo)} electores`;
+    document.getElementById("baseCensoSub").textContent = isCadiz
+      ? "1.007.105 provincia + 35.052 CERA (+2,4% vs 2023)"
+      : "Censo oficial cargado desde RTVE (escrutado + pendientes)";
+    document.getElementById("basePartVal").textContent = `${fmtNum(partPctUsed)}% → ${fmtInt(voters)} votantes`;
+    document.getElementById("basePartSub").textContent = isRealData
+      ? `Participación oficial RTVE en ${provName}`
+      : (isCadiz ? "Tasa exacta Cádiz 2023 (63,34259%)" : `Tasa oficial Infoelectoral 2023 en ${provName}`);
+    document.getElementById("baseValidVal").textContent = `${fmtInt(validVotes)} votos`;
+    document.getElementById("baseRulesLabel").textContent = `Reglas en ${provName} (29-N)`;
+    document.getElementById("baseRulesVal").textContent = `${seats} escaños · Barrera 3,0%`;
+    document.getElementById("baseRulesSub").textContent = `Umbral mínimo ≈ ${fmtInt(Math.ceil(validVotes * 0.03))} votos`;
+    document.getElementById("baseOriginVal").textContent = isCadiz ? "Promedio encuestas Cádiz" : `Base Infoelectoral 2023 (${provName})`;
+    document.getElementById("baseOriginSub").textContent = isCadiz
+      ? "PP 28,5% · PSOE 26,1% · Vox 17,8% · AA 14,3% · FA 6,2%"
+      : "Partidos y participación oficiales de 2023 proyectados al censo 2026";
+  }
+
+  function applyProvinceData(prov) {
+    if (!prov) return;
+    const isCadiz = (prov.id_provincia == 11);
+    const h23 = HIST_2023_PROVINCIAS[String(prov.id_provincia)];
+    state.provinceId = prov.id_provincia;
+    state.provinceName = prov.nombre;
+    state.seats = prov.escanos_total || 8;
+    document.getElementById("cfgSeats").value = state.seats;
+
+    const censoProv = isCadiz
+      ? 1042157
+      : ((prov.escrutado_absoluto || 0) + (prov.votos_pendientes || 0) || (h23 ? h23.censo2023 : 1042157));
+    const partPctCfg = h23 ? h23.partPct2023 : (parseFloat(document.getElementById("cfgPart").value) || 63.3426);
+    const validRatioCfg = h23 ? h23.validRatio2023 : (parseFloat(document.getElementById("cfgValidRatio").value) || 98.8054);
+    const votersEst = Math.round(censoProv * (partPctCfg / 100));
+    const validEst = isCadiz ? 652243 : Math.round(votersEst * (validRatioCfg / 100));
+
+    document.getElementById("cfgCenso").value = censoProv;
+    document.getElementById("cfgPart").value = partPctCfg;
+    document.getElementById("cfgValidRatio").value = validRatioCfg;
+    document.getElementById("cfgVoters").textContent = fmtInt(votersEst);
+    document.getElementById("cfgValid").textContent = fmtInt(validEst);
+    state.totalValid = validEst;
+    validVotesInput.value = validEst;
+    updateBaseStripForProvince(prov.nombre, censoProv, partPctCfg, votersEst, validEst, state.seats, isCadiz, false);
+
+    const bar = document.getElementById("rtveStatusBar");
+    bar.style.display = "block";
+    const escrutado = prov.escrutado || 0;
+    const partPct = prov.participacion || 0;
+    const partidos = prov.partidos || [];
+    const totalVotosPartidos = partidos.reduce((acc, p) => acc + (p.votos || 0), 0);
+
+    if (escrutado === 0 && totalVotosPartidos === 0) {
+      bar.style.borderColor = "#f59e0b";
+      bar.style.background = "rgba(245,158,11,0.12)";
+      if (!isCadiz && h23) {
+        loadHist2023IntoProvince(prov.id_provincia, true);
+        bar.innerHTML = `<strong>${prov.nombre} (${state.seats} esc.) — Base oficial 2023 cargada:</strong> Escrutado 2026 al <strong>0%</strong>. Se ha aplicado su participación oficial de 2023 (<strong>${fmtNum(partPctCfg)}%</strong>) y sus partidos reales de 2023 sobre el censo 2026.`;
+      } else {
+        bar.innerHTML = `<strong>RTVE conectado (${prov.nombre} · ${state.seats} escaños):</strong> Escrutado al <strong>0%</strong> (colegios abiertos hasta las 20:00 h). Se mantiene tu simulación actual.`;
+      }
+      renderInputs();
+      recalculate();
+      return;
+    }
+
+    PARTIES = [...BASE_PARTIES];
+    state.mode = "votes";
+    document.getElementById("btnModeVotes").classList.add("active");
+    document.getElementById("btnModePct").classList.remove("active");
+    document.getElementById("h6Panel").classList.remove("visible");
+
+    const mapRtve = { "pp": "PP", "psoe": "PSOE", "vox": "Vox", "adelante-andalucia": "AA", "fa": "FA" };
+    state.values = { PP: 0, PSOE: 0, Vox: 0, AA: 0, FA: 0, Otros: 0 };
+    let otrosSum = 0;
+
+    partidos.forEach(p => {
+      const key = mapRtve[p.id_partido_n];
+      const votos = p.votos || 0;
+      const pct = p.porcentaje || (totalVotosPartidos > 0 ? (votos / totalVotosPartidos) * 100 : 0);
+      if (key) {
+        state.values[key] = votos;
+      } else if (pct >= state.threshold) {
+        const customId = (p.siglas_n || p.siglas || "EXTRA").replace(/[^a-zA-Z0-9]/g, "").slice(0, 10);
+        const customCount = PARTIES.filter(x => x.custom).length;
+        const color = EXTRA_COLORS[customCount % EXTRA_COLORS.length];
+        const otrosIdx = PARTIES.findIndex(x => x.id === "Otros");
+        const newP = { id: customId, name: p.siglas || customId, color, block: "O", custom: true };
+        if (otrosIdx >= 0) PARTIES.splice(otrosIdx, 0, newP);
+        else PARTIES.push(newP);
+        state.values[customId] = votos;
+      } else {
+        otrosSum += votos;
+      }
+    });
+
+    state.values.Otros = otrosSum;
+    if (totalVotosPartidos > 0) {
+      state.totalValid = totalVotosPartidos;
+      validVotesInput.value = totalVotosPartidos;
+    }
+    if (partPct > 0) {
+      document.getElementById("cfgPart").value = partPct;
+    }
+    const votersReal = prov.escrutado_absoluto || totalVotosPartidos;
+    updateBaseStripForProvince(prov.nombre, censoProv, partPct || partPctCfg, votersReal, totalVotosPartidos, state.seats, isCadiz, true);
+
+    bar.style.borderColor = "#10b981";
+    bar.style.background = "rgba(16,185,129,0.12)";
+    bar.innerHTML = `<strong>🔒 Datos reales RTVE cargados (${prov.nombre} · ${state.seats} esc.) — Edición bloqueada:</strong> Escrutado: <strong>${fmtNum(escrutado)}%</strong> · Participación: <strong>${fmtNum(partPct)}%</strong> · Votos a candidaturas: <strong>${fmtInt(totalVotosPartidos)}</strong>. <span style="color:var(--muted);">(Pulsa cualquier hipótesis H1–H6 o «Reiniciar simulación» para volver a editar)</span>`;
+    renderInputs();
+    setOfficialLock(true);
+    recalculate();
+  }
+
+  document.getElementById("provinceSelect").addEventListener("change", async (e) => {
+    const id = parseInt(e.target.value, 10);
+    if (!rtveProvincesCache[id]) {
+      try { await fetchRtveProvinces(); } catch (_) {}
+    }
+    if (rtveProvincesCache[id]) applyProvinceData(rtveProvincesCache[id]);
+  });
+
+  document.getElementById("btnLoadRtve").addEventListener("click", async () => {
+    const bar = document.getElementById("rtveStatusBar");
+    bar.style.display = "block";
+    bar.style.borderColor = "var(--accent)";
+    bar.style.background = "rgba(56,189,248,0.12)";
+    bar.textContent = "Conectando con RTVE (resultados-elecciones.rtve.es)...";
+    try {
+      const map = await fetchRtveProvinces();
+      const id = parseInt(document.getElementById("provinceSelect").value, 10) || 11;
+      const prov = map[id];
+      if (!prov) throw new Error("No se encontró la provincia seleccionada en RTVE.");
+      applyProvinceData(prov);
+    } catch (err) {
+      bar.style.borderColor = "#ef4444";
+      bar.style.background = "rgba(239,68,68,0.12)";
+      bar.textContent = "Error al consultar RTVE: " + err.message;
+    }
+  });
+
+  // Precargar lista de las 52 provincias al abrir en segundo plano
+  fetchRtveProvinces().catch(() => {});
+
+  validVotesInput.addEventListener("input", () => {
+    state.totalValid = Math.max(1, parseInt(validVotesInput.value, 10) || 652243);
+    recalculate();
+  });
+
+  document.getElementById("btnCopyFb").addEventListener("click", () => {
+    const ta = document.getElementById("fbTemplate");
+    ta.select();
+    navigator.clipboard.writeText(ta.value).then(() => {
+      const msg = document.getElementById("copyStatus");
+      msg.textContent = "Copiado al portapapeles";
+      setTimeout(() => msg.textContent = "", 2500);
+    });
+  });
+
+  renderInputs();
+  recalculate();
+</script>
+</body>
+</html>
