@@ -1102,7 +1102,19 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
   });
 
   document.getElementById("btnResetSim").addEventListener("click", () => {
-    loadPreset(state.currentPreset || "H1");
+    setOfficialLock(false);
+    state.system = "dhondt";
+    state.threshold = 3.0;
+    document.getElementById("cfgThreshold").value = 3.0;
+    document.getElementById("btnSysDhondt").classList.add("active");
+    document.getElementById("btnSysSainte").classList.remove("active");
+    document.getElementById("h6Panel").classList.remove("visible");
+
+    if (state.provinceId != 11 && rtveProvincesCache[state.provinceId]) {
+      applyProvinceData(rtveProvincesCache[state.provinceId]);
+    } else {
+      loadPreset("H1");
+    }
   });
 
   document.getElementById("btnModePct").addEventListener("click", () => {
