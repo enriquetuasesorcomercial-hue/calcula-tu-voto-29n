@@ -283,12 +283,12 @@
   </section>
 
   <div class="presets" id="presetButtons">
-    <button data-preset="H1" class="active">H1. Central (PP 3 / PSOE 2 / Vox 2 / AA 1)</button>
-    <button data-preset="H2">H2. Baja PP (PSOE 3 / PP 2 / Vox 2 / AA 1)</button>
-    <button data-preset="H3">H3. Sube PSOE (PSOE 3 / PP 3 / Vox 1 / AA 1)</button>
-    <button data-preset="H4">H4. Baja Vox (PP 3 / PSOE 3 / Vox 1 / AA 1)</button>
-    <button data-preset="H5">H5. Sube Adelante (PP 3 / PSOE 2 / Vox 2 / AA 1)</button>
-    <button data-preset="H6">H6. Configurable (Δ sobre H1)</button>
+    <button data-preset="H1" class="cadiz-only active">H1. Central Cádiz (PP 3 / PSOE 2 / Vox 2 / AA 1)</button>
+    <button data-preset="H2" class="cadiz-only">H2. Baja PP Cádiz (PSOE 3 / PP 2 / Vox 2 / AA 1)</button>
+    <button data-preset="H3" class="cadiz-only">H3. Sube PSOE Cádiz (PSOE 3 / PP 3 / Vox 1 / AA 1)</button>
+    <button data-preset="H4" class="cadiz-only">H4. Baja Vox Cádiz (PP 3 / PSOE 3 / Vox 1 / AA 1)</button>
+    <button data-preset="H5" class="cadiz-only">H5. Sube Adelante Cádiz (PP 3 / PSOE 2 / Vox 2 / AA 1)</button>
+    <button data-preset="H6">H6. Configurable (Δ sobre Base)</button>
     <button id="btnPreset2023" data-preset="2023">Base 2023 (proy. 8 esc.)</button>
     <button data-preset="LIVE">Limpiar para Escrutinio Real 29-N</button>
     <select id="provinceSelect" style="background:var(--panel-2); color:var(--text); border:1px solid #10b981; border-radius:8px; padding:8px 10px; font-weight:600; font-size:0.86rem;">
@@ -604,21 +604,33 @@
     return true;
   }
 
+  function updateCadizPresetsVisibility() {
+    const isCadiz = (state.provinceId == 11);
+    document.querySelectorAll(".cadiz-only").forEach(btn => {
+      btn.style.display = isCadiz ? "" : "none";
+    });
+  }
+
   function loadPreset(presetKey) {
     const p = PRESETS[presetKey] || PRESETS.H1;
     setOfficialLock(false);
     const keepProvId = state.provinceId || 11;
-    if (presetKey === "2023" && keepProvId !== 11 && HIST_2023_PROVINCIAS[String(keepProvId)]) {
-      state.currentPreset = "2023";
-      state.mode = "votes";
+    if (keepProvId !== 11 && HIST_2023_PROVINCIAS[String(keepProvId)] && (presetKey === "2023" || presetKey === "H6")) {
+      state.currentPreset = presetKey;
+      state.mode = presetKey === "H6" ? "pct" : "votes";
       state.system = "dhondt";
-      document.querySelectorAll("#presetButtons button").forEach(b => b.classList.toggle("active", b.dataset.preset === "2023"));
-      document.getElementById("btnModePct").classList.remove("active");
-      document.getElementById("btnModeVotes").classList.add("active");
+      document.querySelectorAll("#presetButtons button").forEach(b => b.classList.toggle("active", b.dataset.preset === presetKey));
+      document.getElementById("btnModePct").classList.toggle("active", state.mode === "pct");
+      document.getElementById("btnModeVotes").classList.toggle("active", state.mode === "votes");
       document.getElementById("btnSysDhondt").classList.add("active");
       document.getElementById("btnSysSainte").classList.remove("active");
-      document.getElementById("h6Panel").classList.remove("visible");
       loadHist2023IntoProvince(keepProvId, true);
+      if (presetKey === "H6") {
+        state.h6Deltas = {};
+        PARTIES.filter(x => x.id !== "Otros").forEach(x => state.h6Deltas[x.id] = 0);
+        renderH6Panel();
+      }
+      document.getElementById("h6Panel").classList.toggle("visible", presetKey === "H6");
       renderInputs();
       recalculate();
       return;
@@ -628,6 +640,7 @@
     state.mode = p.mode;
     state.system = "dhondt";
     resetOriginParams();
+    updateCadizPresetsVisibility();
     state.totalValid = p.total;
     state.values = { ...p.values };
     validVotesInput.value = state.totalValid;
@@ -647,13 +660,26 @@
     recalculate();
   }
 
+  function getH6BaseValues() {
+    if (state.provinceId == 11 || !HIST_2023_PROVINCIAS[String(state.provinceId)]) {
+      return { ...PRESETS.H1.values };
+    }
+    const h = HIST_2023_PROVINCIAS[String(state.provinceId)];
+    const tot = h.validos2023 || 1;
+    const base = {};
+    h.partidos.forEach(item => { base[item.sigla] = +((item.votos / tot) * 100).toFixed(1); });
+    base.Otros = +((h.otros2023 / tot) * 100).toFixed(1);
+    return base;
+  }
+
   function renderH6Panel() {
     const grid = document.getElementById("h6Grid");
     grid.innerHTML = "";
-    const baseH1 = PRESETS.H1.values;
+    const baseH1 = getH6BaseValues();
     PARTIES.filter(p => p.id !== "Otros").forEach(p => {
       const d = state.h6Deltas[p.id] || 0;
-      const finalVal = Math.max(0, +(baseH1[p.id] + d).toFixed(1));
+      const baseP = baseH1[p.id] || 0;
+      const finalVal = Math.max(0, +(baseP + d).toFixed(1));
       const box = document.createElement("div");
       box.className = "h6-box";
       box.style.borderLeftColor = p.color;
@@ -663,7 +689,7 @@
           <span class="h6-delta-val" id="h6Val_${p.id}">${d >= 0 ? '+' : ''}${d.toFixed(1)} pts → ${finalVal.toFixed(1)}%</span>
         </div>
         <input type="range" data-h6="${p.id}" min="-10" max="10" step="0.5" value="${d}" />
-        <div style="font-size:0.74rem; color:var(--muted);">Base H1: ${baseH1[p.id].toFixed(1)}%</div>
+        <div style="font-size:0.74rem; color:var(--muted);">Base: ${baseP.toFixed(1)}%</div>
       `;
       grid.appendChild(box);
     });
@@ -679,7 +705,7 @@
         <span class="h6-delta-val" id="h6Val_Otros" style="color:#cbd5e1;">+0.0 pts → ${baseH1.Otros.toFixed(1)}%</span>
       </div>
       <div id="h6OtrosVotes" style="font-size:0.82rem; font-weight:600; margin:6px 0 3px 0;">≈ ${fmtInt((baseH1.Otros / 100) * state.totalValid)} votos</div>
-      <div id="h6OtrosHint" style="font-size:0.74rem; color:var(--muted);">Base H1: ${baseH1.Otros.toFixed(1)}% · Auto-ajuste al 100%</div>
+      <div id="h6OtrosHint" style="font-size:0.74rem; color:var(--muted);">Base: ${baseH1.Otros.toFixed(1)}% · Auto-ajuste al 100%</div>
     `;
     grid.appendChild(otrosBox);
 
@@ -687,21 +713,22 @@
       rng.addEventListener("input", e => {
         const id = e.target.dataset.h6;
         state.h6Deltas[id] = parseFloat(e.target.value) || 0;
-        const baseH1 = PRESETS.H1.values;
-        let sumTop5 = 0;
+        const baseMap = getH6BaseValues();
+        let sumTop = 0;
         PARTIES.filter(p => p.id !== "Otros").forEach(p => {
-          const val = Math.max(0, +(baseH1[p.id] + (state.h6Deltas[p.id] || 0)).toFixed(1));
+          const baseP = baseMap[p.id] || 0;
+          const val = Math.max(0, +(baseP + (state.h6Deltas[p.id] || 0)).toFixed(1));
           state.values[p.id] = val;
-          sumTop5 += val;
+          sumTop += val;
           const lbl = document.getElementById(`h6Val_${p.id}`);
           if (lbl) {
             const dv = state.h6Deltas[p.id] || 0;
             lbl.textContent = `${dv >= 0 ? '+' : ''}${dv.toFixed(1)} pts → ${val.toFixed(1)}%`;
           }
         });
-        const otrosRaw = +(100 - sumTop5).toFixed(1);
+        const otrosRaw = +(100 - sumTop).toFixed(1);
         state.values.Otros = Math.max(0, otrosRaw);
-        const deltaOtros = +(state.values.Otros - baseH1.Otros).toFixed(1);
+        const deltaOtros = +(state.values.Otros - (baseMap.Otros || 0)).toFixed(1);
         const lblOtros = document.getElementById("h6Val_Otros");
         const votesOtros = document.getElementById("h6OtrosVotes");
         const hintOtros = document.getElementById("h6OtrosHint");
@@ -711,11 +738,11 @@
           if (otrosRaw < 0) {
             lblOtros.style.color = "#f87171";
             hintOtros.style.color = "#f87171";
-            hintOtros.textContent = `¡Aviso! Los 5 partidos suman ${sumTop5.toFixed(1)}% (>100%)`;
+            hintOtros.textContent = `¡Aviso! Los partidos suman ${sumTop.toFixed(1)}% (>100%)`;
           } else {
             lblOtros.style.color = "#cbd5e1";
             hintOtros.style.color = "var(--muted)";
-            hintOtros.textContent = `Base H1: ${baseH1.Otros.toFixed(1)}% · Auto-ajuste al 100%`;
+            hintOtros.textContent = `Base: ${(baseMap.Otros || 0).toFixed(1)}% · Auto-ajuste al 100%`;
           }
         }
         renderInputs();
@@ -1200,6 +1227,7 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
     state.provinceId = prov.id_provincia;
     state.provinceName = prov.nombre;
     state.seats = prov.escanos_total || 8;
+    updateCadizPresetsVisibility();
     document.getElementById("cfgSeats").value = state.seats;
 
     const censoProv = isCadiz
@@ -1230,6 +1258,12 @@ Finalmente, el último diputado de ${state.provinceName} ha caído del lado de $
       bar.style.borderColor = "#f59e0b";
       bar.style.background = "rgba(245,158,11,0.12)";
       if (!isCadiz && h23) {
+        state.mode = "votes";
+        state.currentPreset = "2023";
+        document.getElementById("btnModePct").classList.remove("active");
+        document.getElementById("btnModeVotes").classList.add("active");
+        document.querySelectorAll("#presetButtons button").forEach(b => b.classList.toggle("active", b.dataset.preset === "2023"));
+        document.getElementById("h6Panel").classList.remove("visible");
         loadHist2023IntoProvince(prov.id_provincia, true);
         bar.innerHTML = `<strong>${prov.nombre} (${state.seats} esc.) — Base oficial 2023 cargada:</strong> Escrutado 2026 al <strong>0%</strong>. Se ha aplicado su participación oficial de 2023 (<strong>${fmtNum(partPctCfg)}%</strong>) y sus partidos reales de 2023 sobre el censo 2026.`;
       } else {
